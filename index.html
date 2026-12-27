@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <meta name="description" content="LUMITUBE — catálogo pessoal de vídeos.">
+  <title>LUMITUBE</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="LUMITUBE início"><span class="brand-mark">L</span><span>LUMI<span class="brand-light">TUBE</span></span></a>
+    <div class="top-actions">
+      <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Buscar vídeos..." autocomplete="off"></label>
+      <button class="button button-outline" id="adminOpen" type="button">Administração</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">SUA BIBLIOTECA DE VÍDEOS</p>
+        <h1>Bem-vindo ao <span>LUMITUBE</span></h1>
+        <p class="hero-subtitle">Seus vídeos organizados em um só lugar.</p>
+      </div>
+      <div class="hero-symbol" aria-hidden="true"><span>▶</span></div>
+    </section>
+
+    <section class="library-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">CATÁLOGO</p><h2>Biblioteca</h2></div>
+        <div class="catalog-tools">
+          <select id="categoryFilter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
+          <span class="result-count" id="resultCount">0 vídeos</span>
+        </div>
+      </div>
+      <div id="videoGrid" class="video-grid"></div>
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">▶</div>
+        <h3>Sua biblioteca está pronta</h3>
+        <p>Adicione o primeiro vídeo pelo botão Administração.</p>
+        <button class="button button-primary" id="emptyAdd" type="button">Adicionar primeiro vídeo</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>LUMITUBE</span><span>Catálogo pessoal de vídeos</span></footer>
+
+  <dialog id="adminDialog" class="dialog">
+    <div class="dialog-header"><div><p class="eyebrow">GERENCIAMENTO</p><h2>Administração local</h2></div><button class="icon-button" id="adminClose" aria-label="Fechar" type="button">×</button></div>
+    <p class="notice">Nesta versão inicial, as alterações ficam salvas somente neste navegador. Use “Exportar catálogo” para guardar uma cópia. A publicação dessas alterações para todos será integrada em uma próxima etapa.</p>
+    <form id="videoForm" class="video-form">
+      <input type="hidden" id="videoId">
+      <label>Título<input id="videoTitle" required maxlength="120" placeholder="Nome do vídeo"></label>
+      <div class="form-row">
+        <label>Categoria<input id="videoCategory" maxlength="50" placeholder="Filmes, documentários..."></label>
+        <label>Duração (opcional)<input id="videoDuration" maxlength="20" placeholder="1h 35min"></label>
+      </div>
+      <label>Endereço do vídeo<input id="videoUrl" type="url" required placeholder="Cole o link do Google Drive ou URL do vídeo"></label>
+      <label>Endereço da capa (opcional)<input id="videoPoster" type="url" placeholder="https://..."></label>
+      <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
+      <div class="form-actions"><button class="button button-primary" type="submit" id="saveVideo">Salvar vídeo</button><button class="button button-outline" type="button" id="cancelEdit">Limpar</button></div>
+    </form>
+    <div class="admin-list-heading"><h3>Vídeos adicionados neste navegador</h3><span id="adminCount">0</span></div>
+    <div id="adminList" class="admin-list"></div>
+    <div class="data-actions"><button class="button button-outline" id="exportCatalog" type="button">Exportar catálogo JSON</button><label class="button button-outline import-label">Importar catálogo JSON<input id="importCatalog" type="file" accept=".json,application/json" hidden></label></div>
+    <p class="small-note">Não coloque senhas, tokens ou chaves privadas nesta página. Ela é pública e ainda não possui autenticação segura no servidor.</p>
+  </dialog>
+
+  <dialog id="playerDialog" class="dialog player-dialog">
+    <div class="dialog-header"><div><p class="eyebrow">REPRODUZINDO</p><h2 id="playerTitle">Vídeo</h2></div><button class="icon-button" id="playerClose" aria-label="Fechar" type="button">×</button></div>
+    <div id="playerHost" class="player-host"></div>
+    <p id="playerDescription" class="player-description"></p>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
