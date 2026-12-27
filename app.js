@@ -2,9 +2,12 @@
   "use strict";
 
   const STORAGE_KEY = "lumitube_local_videos_v1";
+  const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
+  const GITHUB_REPO = "mello506/lumitube";
+  const CATALOG_PATH = "catalog.json";
   const $ = (id) => document.getElementById(id);
   const published = [];
-  let localVideos = loadLocalVideos();
+  let localVideos = IS_ADMIN ? loadLocalVideos() : [];
   let toastTimer;
 
   function loadLocalVideos() {
@@ -17,13 +20,14 @@
   }
 
   function saveLocalVideos() {
+    if (!IS_ADMIN) return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(localVideos));
     render();
     renderAdminList();
   }
 
   function allVideos() {
-    return [...published, ...localVideos];
+    return IS_ADMIN ? localVideos : published;
   }
 
   function escapeHtml(value) {
@@ -67,9 +71,13 @@
       $("emptyState").querySelector("p").textContent = "Tente outra busca ou categoria.";
       $("emptyAdd").classList.add("hidden");
     } else {
-      $("emptyState").querySelector("h3").textContent = "Sua biblioteca está pronta";
-      $("emptyState").querySelector("p").textContent = "Adicione o primeiro vídeo pelo botão Administração.";
-      $("emptyAdd").classList.remove("hidden");
+      $("emptyState").querySelector("h3").textContent = allVideos().length
+        ? "Biblioteca compartilhada"
+        : (IS_ADMIN ? "Biblioteca pronta para cadastro" : "Biblioteca em preparação");
+      $("emptyState").querySelector("p").textContent = allVideos().length
+        ? "Os filmes disponíveis aparecem nesta biblioteca."
+        : (IS_ADMIN ? "Adicione os filmes de teste e publique o catálogo." : "O administrador ainda não publicou filmes.");
+      $("emptyAdd").classList.toggle("hidden", !IS_ADMIN);
     }
     updateCategories();
   }
@@ -84,6 +92,7 @@
   }
 
   function renderAdminList() {
+    if (!IS_ADMIN) return;
     $("adminCount").textContent = String(localVideos.length);
     $("adminList").innerHTML = localVideos.length ? localVideos.map((video) =>
       '<div class="admin-item"><div><strong>' + escapeHtml(video.title) + '</strong><small>' +
@@ -100,6 +109,7 @@
   }
 
   function editVideo(id) {
+    if (!IS_ADMIN) return;
     const video = localVideos.find((item) => item.id === id);
     if (!video) return;
     $("videoId").value = video.id;
@@ -711,6 +721,7 @@
   }
 
   function exportCatalog() {
+    if (!IS_ADMIN) return;
     const data = JSON.stringify({ version: 1, videos: localVideos }, null, 2);
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -723,7 +734,7 @@
   }
 
   async function importCatalog(file) {
-    if (!file) return;
+    if (!IS_ADMIN || !file) return;
     try {
       const data = JSON.parse(await file.text());
       const videos = Array.isArray(data) ? data : data.videos;
@@ -747,11 +758,90 @@
     $("importCatalog").value = "";
   }
 
+
+  function encodeBase64Utf8(value) {
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+    return btoa(binary);
+  }
+
+  async function publishCatalog() {
+    if (!IS_ADMIN) return;
+    const tokenField = $("githubToken");
+    const token = tokenField.value.trim();
+    if (!token) {
+      showToast("Informe o token de publicação do administrador.");
+      tokenField.focus();
+      return;
+    }
+
+    const button = $("publishCatalog");
+    button.disabled = true;
+    button.textContent = "Publicando...";
+    try {
+      const apiUrl = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + CATALOG_PATH;
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+
+      const currentResponse = await fetch(apiUrl, { headers, cache: "no-store" });
+      if (!currentResponse.ok) {
+        const detail = await currentResponse.json().catch(() => ({}));
+        throw new Error(detail.message || "Não foi possível consultar catalog.json no GitHub.");
+      }
+      const currentFile = await currentResponse.json();
+      const catalog = {
+        version: 1,
+        updated_at: new Date().toISOString(),
+        videos: localVideos
+      };
+      const payload = {
+        message: "Atualiza biblioteca compartilhada do LUMITUBE",
+        content: encodeBase64Utf8(JSON.stringify(catalog, null, 2)),
+        sha: currentFile.sha
+      };
+      const saveResponse = await fetch(apiUrl, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const saved = await saveResponse.json().catch(() => ({}));
+      if (!saveResponse.ok) {
+        throw new Error(saved.message || "O GitHub recusou a publicação do catálogo.");
+      }
+
+      published.splice(0, published.length, ...localVideos);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(localVideos));
+      tokenField.value = "";
+      render();
+      renderAdminList();
+      showToast("Biblioteca publicada. Os outros computadores já podem carregar os filmes.");
+    } catch (error) {
+      console.error("LUMITUBE / publicação do catálogo:", error);
+      showToast("Falha ao publicar: " + String(error.message || error).slice(0, 150));
+    } finally {
+      button.disabled = false;
+      button.textContent = "Publicar biblioteca compartilhada";
+    }
+  }
+
   async function loadPublishedCatalog() {
     const catalogTask = fetch("./catalog.json", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
-        if (data && Array.isArray(data.videos)) published.push(...data.videos);
+        if (data && Array.isArray(data.videos)) {
+          published.push(...data.videos);
+          if (IS_ADMIN) {
+            const merged = new Map(published.map((video) => [String(video.id), video]));
+            localVideos.forEach((video) => {
+              if (!merged.has(String(video.id))) merged.set(String(video.id), video);
+            });
+            localVideos = [...merged.values()];
+          }
+        }
       })
       .catch(() => {
         // O catálogo vazio é válido durante a configuração inicial.
@@ -781,6 +871,7 @@
 
   $("videoForm").addEventListener("submit", (event) => {
     event.preventDefault();
+    if (!IS_ADMIN) return;
     const id = $("videoId").value || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
     const video = {
       id,
@@ -801,6 +892,7 @@
   });
 
   $("adminList").addEventListener("click", (event) => {
+    if (!IS_ADMIN) return;
     const edit = event.target.closest("[data-edit]");
     const del = event.target.closest("[data-delete]");
     if (edit) editVideo(edit.dataset.edit);
@@ -817,8 +909,17 @@
     if (card) playVideo(card.dataset.play);
   });
 
-  $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
-  $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
+  if (IS_ADMIN) {
+    $("adminOpen").hidden = false;
+    $("emptyAdd").hidden = false;
+    $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
+    $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
+    $("publishCatalog").addEventListener("click", publishCatalog);
+    $("adminDialog").querySelector(".dialog-header h2").textContent = "Administração da biblioteca compartilhada";
+  } else {
+    $("adminOpen").hidden = true;
+    $("emptyAdd").hidden = true;
+  }
   $("adminClose").addEventListener("click", () => $("adminDialog").close());
   $("playerClose").addEventListener("click", () => {
     destroyShakaPlayer();
@@ -829,7 +930,7 @@
     destroyShakaPlayer();
     $("playerHost").innerHTML = "";
   });
-  $("cancelEdit").addEventListener("click", resetForm);
+  $("cancelEdit").addEventListener("click", () => { if (IS_ADMIN) resetForm(); });
   $("exportCatalog").addEventListener("click", exportCatalog);
   $("importCatalog").addEventListener("change", (event) => importCatalog(event.target.files[0]));
   $("searchInput").addEventListener("input", render);
