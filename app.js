@@ -188,6 +188,19 @@
     }
   }
 
+  function isDirectMediaUrl(url, video) {
+    const candidates = [url, video && video.title];
+    return candidates.some((value) => {
+      if (!value) return false;
+      try {
+        const parsed = new URL(value, window.location.href);
+        return /\.(mkv|mp4|m4v|webm|ogg|mov|ts|m2ts|avi|flv)$/i.test(decodeURIComponent(parsed.pathname));
+      } catch {
+        return /\.(mkv|mp4|m4v|webm|ogg|mov|ts|m2ts|avi|flv)(?:[?#]|$)/i.test(String(value));
+      }
+    });
+  }
+
   function playerSource(url, video) {
     const resolvedUrl = resolveFantasyUrl(url);
     if (isFantasyUrl(url) && resolvedUrl === url) {
@@ -199,14 +212,19 @@
 
     try {
       const parsed = new URL(resolvedUrl);
+      const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
+
       if (isMkvVideo(url, video)) {
-        return { type: "mkv", src: driveMediaUrl(resolvedUrl) };
+        return { type: "movi", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
+      }
+
+      if (isDirectMediaUrl(url, video) && !isDrive) {
+        return { type: "movi", src: resolvedUrl, format: "vídeo", isDrive: false };
       }
 
       const drive = normalizeDriveUrl(resolvedUrl);
-      if (drive && /(^|\.)drive\.google\.com$/i.test(parsed.hostname)) {
-        return { type: "iframe", src: drive };
-      }
+      if (drive && isDrive) return { type: "iframe", src: drive };
+
       if (/(^|\.)youtube\.com$/i.test(parsed.hostname) || parsed.hostname === "youtu.be") {
         let id = parsed.hostname === "youtu.be" ? parsed.pathname.slice(1) : parsed.searchParams.get("v");
         const shorts = parsed.pathname.match(/\/shorts\/([^/]+)/);
@@ -215,7 +233,9 @@
       }
     } catch {}
 
-    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(resolvedUrl)) return { type: "video", src: resolvedUrl };
+    if (/\.(mp4|m4v|webm|ogg|mov|ts|m2ts)([?#].*)?$/i.test(resolvedUrl)) {
+      return { type: "video", src: resolvedUrl };
+    }
     return { type: "iframe", src: resolvedUrl };
   }
 
@@ -256,10 +276,10 @@
       return;
     }
 
-    if (source.type === "mkv") {
+    if (source.type === "movi") {
       const loading = document.createElement("div");
       loading.className = "player-loading";
-      loading.textContent = "Preparando reprodução MKV...";
+      loading.textContent = "Preparando reprodução " + source.format + "...";
       host.appendChild(loading);
 
       try {
@@ -272,49 +292,84 @@
         player.setAttribute("controls", "");
         player.setAttribute("autoplay", "");
         player.setAttribute("playsinline", "");
+        player.setAttribute("preload", "metadata");
+        player.setAttribute("crossorigin", "anonymous");
+        player.setAttribute("probesize", "8mb");
         player.setAttribute("theme", "dark");
-        player.setAttribute("sw", "auto");
-        player.setAttribute("subtitlepicker", "");
         player.style.width = "100%";
         player.style.height = "100%";
         player.style.display = "block";
 
         let fallbackStarted = false;
-        const useDriveFallback = () => {
+        let playerReady = false;
+        let lastPlayerError = "";
+
+        const showPlaybackError = (message) => {
           if (fallbackStarted || requestId !== playerRequestId || !$("playerDialog").open) return;
           fallbackStarted = true;
-          const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-          if (fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
-            host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
-          } else {
-            host.textContent = "O navegador ou a origem do vídeo não permitiu iniciar o player MKV.";
-            host.style.padding = "24px";
-          }
+          host.innerHTML = "";
+          const errorBox = document.createElement("div");
+          errorBox.style.padding = "22px";
+          errorBox.style.color = "var(--text, #fff)";
+          errorBox.style.fontSize = "13px";
+          errorBox.style.lineHeight = "1.6";
+          const title = document.createElement("strong");
+          title.textContent = "Não foi possível iniciar o vídeo no Movi-Player.";
+          const explanation = document.createElement("p");
+          explanation.textContent = String(message || "Verifique se o servidor permite HTTP Range e CORS. O endereço original foi mantido; não foi convertido para Google Drive.");
+          errorBox.append(title, explanation);
+          host.appendChild(errorBox);
         };
 
-        let playerReady = false;
+        const useFallback = (message) => {
+          if (fallbackStarted || requestId !== playerRequestId || !$("playerDialog").open) return;
+          const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
+          if (source.isDrive && fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
+            fallbackStarted = true;
+            host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
+            return;
+          }
+          if (source.format !== "MKV" && /\.(mp4|m4v|webm|ogg)([?#].*)?$/i.test(source.src)) {
+            fallbackStarted = true;
+            host.innerHTML = '<video controls playsinline autoplay src="' + escapeHtml(source.src) + '"></video>';
+            return;
+          }
+          showPlaybackError(message || lastPlayerError);
+        };
+
         const markPlayerReady = () => { playerReady = true; };
         player.addEventListener("loadedmetadata", markPlayerReady, { once: true });
         player.addEventListener("canplay", markPlayerReady, { once: true });
+        player.addEventListener("playing", markPlayerReady, { once: true });
+
+        player.addEventListener("errordisplay", (event) => {
+          const detail = event.detail || {};
+          lastPlayerError = detail.message || detail.title || "Falha de leitura do fluxo remoto.";
+          console.error("LUMITUBE / Movi-Player:", detail);
+          useFallback(lastPlayerError);
+        });
+
         player.addEventListener("error", (event) => {
           const detail = event.detail && (event.detail.message || event.detail);
+          lastPlayerError = typeof detail === "string" ? detail : "Falha ao carregar a mídia. Verifique CORS e suporte a HTTP Range.";
           console.error("LUMITUBE / Movi-Player:", detail || event);
-          useDriveFallback();
+          useFallback(lastPlayerError);
         });
 
         host.appendChild(player);
+
         window.setTimeout(() => {
-          if (requestId !== playerRequestId || !$("playerDialog").open) return;
-          if (!playerReady && !(player.readyState > 0)) useDriveFallback();
-        }, 9000);
+          if (requestId !== playerRequestId || !$("playerDialog").open || playerReady || player.readyState > 0) return;
+          useFallback(lastPlayerError || "O servidor não entregou os dados do vídeo. O Movi-Player precisa de respostas HTTP 206 para Range e de Access-Control-Allow-Origin para acesso entre domínios.");
+        }, 25000);
       } catch (error) {
         console.error("LUMITUBE: não foi possível carregar Movi-Player.", error);
         if (requestId !== playerRequestId) return;
         const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-        if (fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
+        if (source.isDrive && fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
           host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
         } else {
-          host.textContent = "Não foi possível iniciar o player MKV. Verifique a conexão e tente novamente.";
+          host.textContent = "Não foi possível carregar o Movi-Player. Verifique a conexão com o serviço.";
           host.style.padding = "24px";
         }
       }
