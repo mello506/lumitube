@@ -218,8 +218,12 @@
         // Links do Google Drive devem permanecer no fluxo /view -> /preview.
         // O endpoint /uc?export=download não é usado como fonte do player.
         if (isDrive) {
-          const driveMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-          const driveId = driveMatch ? driveMatch[1] : parsed.searchParams.get("id");
+          const pathParts = parsed.pathname.split("/").filter(Boolean);
+          const fileMarkerIndex = pathParts.indexOf("d");
+          const driveId = pathParts.includes("file") && fileMarkerIndex >= 0
+            ? pathParts[fileMarkerIndex + 1]
+            : parsed.searchParams.get("id");
+          if (driveId) return { type: "movi-drive", driveId };
           return { type: "iframe", src: normalizeDriveUrl(resolvedUrl) };
         }
         // Para MKV hospedado fora do Drive, usa o endereço direto sem conversão.
@@ -245,6 +249,166 @@
       return { type: "video", src: resolvedUrl };
     }
     return { type: "iframe", src: resolvedUrl };
+  }
+
+  const DRIVE_OAUTH_CLIENT_ID = "677744368523-2ommng2lpjksk47ln4ne7meo5upnj1hq.apps.googleusercontent.com";
+  const DRIVE_OAUTH_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+  const DRIVE_TOKEN_KEY = "lumitube_drive_access_token_v1";
+  let driveTokenClient = null;
+  let driveAccessToken = null;
+  let driveTokenExpiresAt = 0;
+  let pendingDrivePlayback = null;
+
+  function restoreDriveToken() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(DRIVE_TOKEN_KEY) || "null");
+      if (saved && saved.token && saved.expiresAt > Date.now() + 60000) {
+        driveAccessToken = saved.token;
+        driveTokenExpiresAt = saved.expiresAt;
+        return true;
+      }
+    } catch {}
+    try { sessionStorage.removeItem(DRIVE_TOKEN_KEY); } catch {}
+    driveAccessToken = null;
+    driveTokenExpiresAt = 0;
+    return false;
+  }
+
+  function saveDriveToken(response) {
+    driveAccessToken = response.access_token;
+    driveTokenExpiresAt = Date.now() + Math.max(60, (Number(response.expires_in) || 3600) - 120) * 1000;
+    try {
+      sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({
+        token: driveAccessToken,
+        expiresAt: driveTokenExpiresAt
+      }));
+    } catch {}
+  }
+
+  function showDriveAuthPrompt(video, driveId, host, requestId, message) {
+    if (requestId !== playerRequestId || !$("playerDialog").open) return;
+    host.innerHTML = "";
+    const panel = document.createElement("div");
+    panel.style.cssText = "height:100%;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:var(--text,#fff)";
+    const title = document.createElement("strong");
+    title.textContent = "Conectar ao Google Drive";
+    const detail = document.createElement("p");
+    detail.style.cssText = "max-width:520px;margin:0;color:var(--muted,#aab3c2);font-size:13px;line-height:1.55";
+    detail.textContent = message || "Autorize o LUMITUBE a ler este vídeo do seu Google Drive. O arquivo será transmitido diretamente para o player, sem ser enviado a outro servidor.";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-primary";
+    button.textContent = "Autorizar e reproduzir";
+    button.addEventListener("click", () => playDriveMkv(video, driveId, host, requestId));
+    panel.append(title, detail, button);
+    host.appendChild(panel);
+  }
+
+  function initDriveTokenClient() {
+    if (driveTokenClient) return driveTokenClient;
+    if (!window.google || !google.accounts || !google.accounts.oauth2) return null;
+
+    driveTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: DRIVE_OAUTH_CLIENT_ID,
+      scope: DRIVE_OAUTH_SCOPE,
+      callback: (response) => {
+        if (response.error || !response.access_token) {
+          const pending = pendingDrivePlayback;
+          pendingDrivePlayback = null;
+          if (pending) showDriveAuthPrompt(
+            pending.video, pending.driveId, pending.host, pending.requestId,
+            "O Google não autorizou o acesso (" + (response.error || "sem token") + "). Clique para tentar novamente."
+          );
+          showToast("Não foi possível autorizar o acesso ao Google Drive.");
+          return;
+        }
+        saveDriveToken(response);
+        const pending = pendingDrivePlayback;
+        pendingDrivePlayback = null;
+        if (pending) mountDriveMkv(
+          pending.video, pending.driveId, pending.host, pending.requestId
+        );
+      },
+      error_callback: (error) => {
+        const pending = pendingDrivePlayback;
+        pendingDrivePlayback = null;
+        if (pending) showDriveAuthPrompt(
+          pending.video, pending.driveId, pending.host, pending.requestId,
+          "A autorização foi interrompida. Clique para tentar novamente."
+        );
+        console.error("LUMITUBE / Google OAuth:", error);
+      }
+    });
+    return driveTokenClient;
+  }
+
+  async function mountDriveMkv(video, driveId, host, requestId) {
+    if (requestId !== playerRequestId || !$("playerDialog").open || !driveAccessToken) return;
+    const loading = document.createElement("div");
+    loading.className = "player-loading";
+    loading.textContent = "Conectando ao Google Drive e preparando o vídeo...";
+    host.innerHTML = "";
+    host.appendChild(loading);
+
+    try {
+      await loadMoviPlayer();
+      if (requestId !== playerRequestId || !$("playerDialog").open) return;
+      host.innerHTML = "";
+      const player = document.createElement("movi-player");
+      player.setAttribute("controls", "");
+      player.setAttribute("playsinline", "");
+      player.setAttribute("preload", "metadata");
+      player.setAttribute("theme", "dark");
+      player.setAttribute("title", video.title || "LUMITUBE");
+      player.setAttribute("headers", JSON.stringify({
+        Authorization: "Bearer " + driveAccessToken
+      }));
+      player.style.cssText = "display:block;width:100%;height:100%;min-height:100%;--movi-primary-color:var(--accent);--movi-bg-color:#05070b;--movi-text-color:#f4f6fb";
+      player.addEventListener("error", (event) => {
+        console.error("LUMITUBE / Movi-Player Drive:", event.detail || event);
+        showToast("O Movi-Player não conseguiu ler este arquivo do Drive. Verifique a autorização e as permissões do vídeo.");
+      });
+      player.addEventListener("errordisplay", (event) => {
+        console.error("LUMITUBE / Movi-Player Drive:", event.detail || event);
+      });
+      host.appendChild(player);
+      player.src = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(driveId) + "?alt=media";
+    } catch (error) {
+      console.error("LUMITUBE: falha ao iniciar Movi-Player para Google Drive.", error);
+      if (requestId !== playerRequestId) return;
+      showDriveAuthPrompt(
+        video, driveId, host, requestId,
+        "Não foi possível carregar o componente Movi-Player. Verifique a conexão e tente novamente."
+      );
+    }
+  }
+
+  function playDriveMkv(video, driveId, host, requestId) {
+    if (requestId !== playerRequestId || !$("playerDialog").open) return;
+    if (restoreDriveToken()) {
+      mountDriveMkv(video, driveId, host, requestId);
+      return;
+    }
+    if (!window.google || !google.accounts || !google.accounts.oauth2) {
+      showDriveAuthPrompt(
+        video, driveId, host, requestId,
+        "O serviço de autenticação do Google ainda está carregando. Clique novamente em Autorizar e reproduzir."
+      );
+      return;
+    }
+    const tokenClient = initDriveTokenClient();
+    if (!tokenClient) {
+      showDriveAuthPrompt(video, driveId, host, requestId);
+      return;
+    }
+    pendingDrivePlayback = { video, driveId, host, requestId };
+    try {
+      tokenClient.requestAccessToken({ prompt: driveAccessToken ? "" : "consent" });
+    } catch (error) {
+      pendingDrivePlayback = null;
+      console.error("LUMITUBE / Google OAuth:", error);
+      showDriveAuthPrompt(video, driveId, host, requestId);
+    }
   }
 
   let moviPlayerPromise = null;
@@ -428,6 +592,11 @@
       host.textContent = source.message;
       host.style.padding = "24px";
       host.style.color = "var(--text, #fff)";
+      return;
+    }
+
+    if (source.type === "movi-drive") {
+      playDriveMkv(video, source.driveId, host, requestId);
       return;
     }
 
