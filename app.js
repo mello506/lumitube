@@ -215,7 +215,7 @@
       const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
 
       if (isMkvVideo(url, video)) {
-        return { type: "vplayer", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
+        return { type: "shaka", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
       }
 
       if (isDirectMediaUrl(url, video) && !isDrive) {
@@ -240,58 +240,138 @@
   }
 
   let moviPlayerPromise = null;
-  let vplayerModulesPromise = null;
-  let activeVPlayerRoot = null;
+  let shakaPlayerPromise = null;
+  let activeShakaPlayer = null;
+  let activeShakaUi = null;
   let playerRequestId = 0;
 
-  function loadVPlayer() {
-    if (!vplayerModulesPromise) {
-      vplayerModulesPromise = Promise.all([
-        import("https://esm.sh/react@19.2.8"),
-        import("https://esm.sh/react-dom@19.2.8/client?external=react"),
-        import("https://esm.sh/@vplayer/react@0.4.5?external=react,react-dom")
-      ]).then(([ReactModule, ReactDOMModule, VPlayerModule]) => ({
-        React: ReactModule.default,
-        createRoot: ReactDOMModule.createRoot,
-        VideoPlayer: VPlayerModule.VideoPlayer
-      })).catch((error) => {
-        vplayerModulesPromise = null;
+  function loadShakaPlayer() {
+    if (!shakaPlayerPromise) {
+      shakaPlayerPromise = new Promise((resolve, reject) => {
+        if (window.shaka && window.shaka.Player) {
+          resolve(window.shaka);
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/shaka-player.experimental.js";
+        script.async = true;
+        script.onload = () => {
+          if (window.shaka && window.shaka.Player) resolve(window.shaka);
+          else reject(new Error("A biblioteca Shaka Player foi carregada, mas não inicializou."));
+        };
+        script.onerror = () => reject(new Error("Não foi possível carregar o Shaka Player experimental."));
+        document.head.appendChild(script);
+      }).catch((error) => {
+        shakaPlayerPromise = null;
         throw error;
       });
     }
-    return vplayerModulesPromise;
+    return shakaPlayerPromise;
   }
 
-  function showDriveFallback(host, video, requestId, message) {
-    if (requestId !== playerRequestId || !$("playerDialog").open) return;
-    if (activeVPlayerRoot) {
-      try { activeVPlayerRoot.unmount(); } catch {}
-      activeVPlayerRoot = null;
+  function destroyShakaPlayer() {
+    if (activeShakaUi) {
+      try { activeShakaUi.destroy(); } catch {}
+      activeShakaUi = null;
     }
+    if (activeShakaPlayer) {
+      try { activeShakaPlayer.destroy(); } catch {}
+      activeShakaPlayer = null;
+    }
+  }
+
+  function showShakaError(host, message, requestId) {
+    if (requestId !== playerRequestId || !$("playerDialog").open) return;
+    destroyShakaPlayer();
     host.innerHTML = "";
     const box = document.createElement("div");
     box.style.cssText = "padding:22px;color:var(--text,#fff);font-size:13px;line-height:1.6";
     const title = document.createElement("strong");
-    title.textContent = "O VPlayer não conseguiu acessar o fluxo do Google Drive.";
+    title.textContent = "O Shaka Player não conseguiu abrir este MKV.";
     const detail = document.createElement("p");
-    detail.textContent = String(message || "O navegador pode estar bloqueando a leitura por CORS.").slice(0, 700);
-    const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-    if (fallbackUrl && /drive\\.google\\.com/i.test(fallbackUrl)) {
-      const notice = document.createElement("div");
-      notice.style.cssText = "padding:8px 14px;color:var(--text,#fff);font-size:12px;background:rgba(0,0,0,.72)";
-      notice.textContent = "Reprodução pelo Google Drive. A seleção de faixas internas pode não estar disponível.";
-      const frame = document.createElement("iframe");
-      frame.src = fallbackUrl;
-      frame.title = video.title;
-      frame.allow = "autoplay; encrypted-media; picture-in-picture";
-      frame.allowFullscreen = true;
-      frame.loading = "eager";
-      frame.style.cssText = "display:block;width:100%;height:calc(100% - 34px);border:0";
-      host.append(notice, frame);
-      return;
-    }
-    box.append(title, detail);
+    detail.textContent = String(message || "Falha ao acessar o fluxo remoto.").slice(0, 900);
+    const note = document.createElement("p");
+    note.textContent = "O Shaka precisa que a origem permita CORS e HTTP Range (resposta 206). Esta mensagem ajuda a identificar se o bloqueio vem do Google Drive ou do formato do arquivo.";
+    box.append(title, detail, note);
     host.appendChild(box);
+  }
+
+  async function playWithShaka(source, video, host, requestId) {
+    const loading = document.createElement("div");
+    loading.className = "player-loading";
+    loading.textContent = "Carregando Shaka Player experimental para MKV...";
+    host.appendChild(loading);
+
+    try {
+      const shaka = await loadShakaPlayer();
+      if (requestId !== playerRequestId || !$("playerDialog").open) return;
+
+      shaka.polyfill.installAll();
+      if (!shaka.Player.isBrowserSupported()) {
+        throw new Error("Este navegador não oferece os recursos necessários para reprodução MKV via MediaSource Extensions.");
+      }
+
+      host.innerHTML = "";
+      const container = document.createElement("div");
+      container.className = "shaka-video-container";
+      container.style.cssText = "position:relative;width:100%;height:100%;background:#000";
+      const videoElement = document.createElement("video");
+      videoElement.className = "shaka-video";
+      videoElement.setAttribute("playsinline", "");
+      videoElement.setAttribute("autoplay", "");
+      videoElement.preload = "metadata";
+      videoElement.style.cssText = "width:100%;height:100%;object-fit:contain";
+      container.appendChild(videoElement);
+      host.appendChild(container);
+
+      const player = new shaka.Player();
+      activeShakaPlayer = player;
+      await player.attach(videoElement);
+      if (requestId !== playerRequestId || !$("playerDialog").open) {
+        destroyShakaPlayer();
+        return;
+      }
+
+      player.addEventListener("error", (event) => {
+        const error = event.detail || {};
+        console.error("LUMITUBE / Shaka Player:", error);
+        const parts = [error.message, error.code ? "Código Shaka: " + error.code : "", error.data ? JSON.stringify(error.data) : ""].filter(Boolean);
+        showShakaError(host, parts.join(" — ") || "Erro ao ler o arquivo MKV.", requestId);
+      });
+
+      if (shaka.ui && shaka.ui.Overlay) {
+        activeShakaUi = new shaka.ui.Overlay(player, container, videoElement);
+        activeShakaUi.configure({
+          controlPanelElements: [
+            "play_pause", "time_and_duration", "spacer", "mute", "volume",
+            "fullscreen", "overflow_menu"
+          ],
+          overflowMenuButtons: ["captions", "language", "playback_rate", "picture_in_picture"],
+          enableTooltips: true
+        });
+      } else {
+        videoElement.controls = true;
+      }
+
+      player.configure({
+        streaming: { bufferingGoal: 30, rebufferingGoal: 2 },
+        abr: { enabled: true }
+      });
+
+      await player.load(source.src, 0, "video/x-matroska");
+      if (requestId !== playerRequestId || !$("playerDialog").open) return;
+
+      const audioTracks = player.getVariantTracks().filter((track) => track.audioId !== null);
+      const textTracks = player.getTextTracks();
+      console.info("LUMITUBE / Shaka MKV carregado:", {
+        audioTracks: audioTracks.length,
+        textTracks: textTracks.length,
+        variants: player.getVariantTracks().length
+      });
+    } catch (error) {
+      console.error("LUMITUBE / Shaka Player:", error);
+      showShakaError(host, error && error.message ? error.message : error, requestId);
+    }
   }
 
   function loadMoviPlayer() {
@@ -316,10 +396,7 @@
     const source = playerSource(video.url, video);
     const host = $("playerHost");
 
-    if (activeVPlayerRoot) {
-      try { activeVPlayerRoot.unmount(); } catch {}
-      activeVPlayerRoot = null;
-    }
+    destroyShakaPlayer();
     host.innerHTML = "";
     host.style.padding = "";
     host.style.color = "";
@@ -332,37 +409,8 @@
       return;
     }
 
-    if (source.type === "vplayer") {
-      const loading = document.createElement("div");
-      loading.className = "player-loading";
-      loading.textContent = "Carregando VPlayer e identificando as faixas do MKV...";
-      host.appendChild(loading);
-      try {
-        const modules = await loadVPlayer();
-        if (requestId !== playerRequestId || !$("playerDialog").open) return;
-        host.innerHTML = "";
-        activeVPlayerRoot = modules.createRoot(host);
-        activeVPlayerRoot.render(modules.React.createElement(modules.VideoPlayer, {
-          src: source.src,
-          type: "video/x-matroska",
-          title: video.title,
-          embeddedTracks: true,
-          autoplay: true,
-          lang: "pt-BR",
-          persistPreferences: true,
-          onError: (message) => showDriveFallback(host, video, requestId, message)
-        }));
-        window.setTimeout(() => {
-          if (requestId !== playerRequestId || !$("playerDialog").open || !activeVPlayerRoot) return;
-          const playerElement = host.querySelector("video");
-          if (playerElement && playerElement.error) {
-            showDriveFallback(host, video, requestId, playerElement.error.message || "Falha ao ler o vídeo remoto.");
-          }
-        }, 18000);
-      } catch (error) {
-        console.error("LUMITUBE / VPlayer:", error);
-        showDriveFallback(host, video, requestId, error && error.message ? error.message : error);
-      }
+    if (source.type === "shaka") {
+      await playWithShaka(source, video, host, requestId);
       return;
     }
 
@@ -582,18 +630,12 @@
   $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
   $("adminClose").addEventListener("click", () => $("adminDialog").close());
   $("playerClose").addEventListener("click", () => {
-    if (activeVPlayerRoot) {
-      try { activeVPlayerRoot.unmount(); } catch {}
-      activeVPlayerRoot = null;
-    }
+    destroyShakaPlayer();
     $("playerHost").innerHTML = "";
     $("playerDialog").close();
   });
   $("playerDialog").addEventListener("close", () => {
-    if (activeVPlayerRoot) {
-      try { activeVPlayerRoot.unmount(); } catch {}
-      activeVPlayerRoot = null;
-    }
+    destroyShakaPlayer();
     $("playerHost").innerHTML = "";
   });
   $("cancelEdit").addEventListener("click", resetForm);
