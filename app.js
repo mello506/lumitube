@@ -275,16 +275,22 @@
     title.textContent = "O VPlayer não conseguiu acessar o fluxo do Google Drive.";
     const detail = document.createElement("p");
     detail.textContent = String(message || "O navegador pode estar bloqueando a leitura por CORS.").slice(0, 700);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "button button-primary";
-    button.textContent = "Reproduzir pelo player do Google Drive";
-    button.addEventListener("click", () => {
-      const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-      if (!fallbackUrl) return;
-      host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
-    });
-    box.append(title, detail, button);
+    const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
+    if (fallbackUrl && /drive\\.google\\.com/i.test(fallbackUrl)) {
+      const notice = document.createElement("div");
+      notice.style.cssText = "padding:8px 14px;color:var(--text,#fff);font-size:12px;background:rgba(0,0,0,.72)";
+      notice.textContent = "Reprodução pelo Google Drive. A seleção de faixas internas pode não estar disponível.";
+      const frame = document.createElement("iframe");
+      frame.src = fallbackUrl;
+      frame.title = video.title;
+      frame.allow = "autoplay; encrypted-media; picture-in-picture";
+      frame.allowFullscreen = true;
+      frame.loading = "eager";
+      frame.style.cssText = "display:block;width:100%;height:calc(100% - 34px);border:0";
+      host.append(notice, frame);
+      return;
+    }
+    box.append(title, detail);
     host.appendChild(box);
   }
 
