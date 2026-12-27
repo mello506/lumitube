@@ -292,6 +292,10 @@
           }
         };
 
+        let playerReady = false;
+        const markPlayerReady = () => { playerReady = true; };
+        player.addEventListener("loadedmetadata", markPlayerReady, { once: true });
+        player.addEventListener("canplay", markPlayerReady, { once: true });
         player.addEventListener("error", (event) => {
           const detail = event.detail && (event.detail.message || event.detail);
           console.error("LUMITUBE / Movi-Player:", detail || event);
@@ -301,9 +305,8 @@
         host.appendChild(player);
         window.setTimeout(() => {
           if (requestId !== playerRequestId || !$("playerDialog").open) return;
-          const ready = player.readyState > 0 || (player.player && player.player.getAudioTracks);
-          if (!ready) useDriveFallback();
-        }, 12000);
+          if (!playerReady && !(player.readyState > 0)) useDriveFallback();
+        }, 9000);
       } catch (error) {
         console.error("LUMITUBE: não foi possível carregar Movi-Player.", error);
         if (requestId !== playerRequestId) return;
