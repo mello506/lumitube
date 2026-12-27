@@ -2,17 +2,18 @@
   "use strict";
 
   const STORAGE_KEY = "lumitube_local_videos_v1";
+  const DRAFT_STORAGE_KEY = "lumitube_shared_catalog_draft_v1";
   const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
   const GITHUB_REPO = "mello506/lumitube";
   const CATALOG_PATH = "catalog.json";
   const $ = (id) => document.getElementById(id);
   const published = [];
-  let localVideos = IS_ADMIN ? loadLocalVideos() : [];
+  let localVideos = IS_ADMIN ? loadDraftVideos() : [];
   let toastTimer;
 
-  function loadLocalVideos() {
+  function loadDraftVideos() {
     try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      const value = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || "[]");
       return Array.isArray(value) ? value : [];
     } catch {
       return [];
@@ -21,7 +22,7 @@
 
   function saveLocalVideos() {
     if (!IS_ADMIN) return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(localVideos));
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
     render();
     renderAdminList();
   }
@@ -814,7 +815,7 @@
       }
 
       published.splice(0, published.length, ...localVideos);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(localVideos));
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
       tokenField.value = "";
       render();
       renderAdminList();
@@ -836,9 +837,7 @@
           published.push(...data.videos);
           if (IS_ADMIN) {
             const merged = new Map(published.map((video) => [String(video.id), video]));
-            localVideos.forEach((video) => {
-              if (!merged.has(String(video.id))) merged.set(String(video.id), video);
-            });
+            localVideos.forEach((video) => merged.set(String(video.id), video));
             localVideos = [...merged.values()];
           }
         }
