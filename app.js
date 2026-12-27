@@ -215,7 +215,13 @@
       const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
 
       if (isMkvVideo(url, video)) {
-        return { type: "shaka", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
+        // Links do Google Drive devem permanecer no fluxo /view -> /preview.
+        // O endpoint /uc?export=download não é usado como fonte do player.
+        if (isDrive) {
+          return { type: "iframe", src: normalizeDriveUrl(resolvedUrl) };
+        }
+        // Para MKV hospedado fora do Drive, usa o endereço direto sem conversão.
+        return { type: "shaka", src: resolvedUrl, format: "MKV", isDrive: false };
       }
 
       if (isDirectMediaUrl(url, video) && !isDrive) {
