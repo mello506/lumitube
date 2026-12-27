@@ -284,9 +284,8 @@
           if (fallbackStarted || requestId !== playerRequestId || !$("playerDialog").open) return;
           fallbackStarted = true;
           const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-          if (fallbackUrl && /drive\\.google\\.com/i.test(fallbackUrl)) {
+          if (fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
             host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
-            host.insertAdjacentHTML("beforeend", '<p class="player-fallback-note">Reprodução pelo Google Drive. A seleção de faixas internas pode não estar disponível neste modo.</p>');
           } else {
             host.textContent = "O navegador ou a origem do vídeo não permitiu iniciar o player MKV.";
             host.style.padding = "24px";
@@ -309,7 +308,7 @@
         console.error("LUMITUBE: não foi possível carregar Movi-Player.", error);
         if (requestId !== playerRequestId) return;
         const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
-        if (fallbackUrl && /drive\\.google\\.com/i.test(fallbackUrl)) {
+        if (fallbackUrl && /drive\.google\.com/i.test(fallbackUrl)) {
           host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
         } else {
           host.textContent = "Não foi possível iniciar o player MKV. Verifique a conexão e tente novamente.";
