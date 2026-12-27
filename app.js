@@ -215,7 +215,7 @@
       const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
 
       if (isMkvVideo(url, video)) {
-        return { type: "movi", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
+        return { type: "vplayer", src: driveMediaUrl(resolvedUrl), format: "MKV", isDrive };
       }
 
       if (isDirectMediaUrl(url, video) && !isDrive) {
@@ -240,7 +240,53 @@
   }
 
   let moviPlayerPromise = null;
+  let vplayerModulesPromise = null;
+  let activeVPlayerRoot = null;
   let playerRequestId = 0;
+
+  function loadVPlayer() {
+    if (!vplayerModulesPromise) {
+      vplayerModulesPromise = Promise.all([
+        import("https://esm.sh/react@19.2.8"),
+        import("https://esm.sh/react-dom@19.2.8/client"),
+        import("https://esm.sh/@vplayer/react@0.4.5?external=react,react-dom")
+      ]).then(([ReactModule, ReactDOMModule, VPlayerModule]) => ({
+        React: ReactModule.default,
+        createRoot: ReactDOMModule.createRoot,
+        VideoPlayer: VPlayerModule.VideoPlayer
+      })).catch((error) => {
+        vplayerModulesPromise = null;
+        throw error;
+      });
+    }
+    return vplayerModulesPromise;
+  }
+
+  function showDriveFallback(host, video, requestId, message) {
+    if (requestId !== playerRequestId || !$("playerDialog").open) return;
+    if (activeVPlayerRoot) {
+      try { activeVPlayerRoot.unmount(); } catch {}
+      activeVPlayerRoot = null;
+    }
+    host.innerHTML = "";
+    const box = document.createElement("div");
+    box.style.cssText = "padding:22px;color:var(--text,#fff);font-size:13px;line-height:1.6";
+    const title = document.createElement("strong");
+    title.textContent = "O VPlayer não conseguiu acessar o fluxo do Google Drive.";
+    const detail = document.createElement("p");
+    detail.textContent = String(message || "O navegador pode estar bloqueando a leitura por CORS.").slice(0, 700);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-primary";
+    button.textContent = "Reproduzir pelo player do Google Drive";
+    button.addEventListener("click", () => {
+      const fallbackUrl = normalizeDriveUrl(resolveFantasyUrl(video.url));
+      if (!fallbackUrl) return;
+      host.innerHTML = '<iframe src="' + escapeHtml(fallbackUrl) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
+    });
+    box.append(title, detail, button);
+    host.appendChild(box);
+  }
 
   function loadMoviPlayer() {
     if (!moviPlayerPromise) {
@@ -264,6 +310,10 @@
     const source = playerSource(video.url, video);
     const host = $("playerHost");
 
+    if (activeVPlayerRoot) {
+      try { activeVPlayerRoot.unmount(); } catch {}
+      activeVPlayerRoot = null;
+    }
     host.innerHTML = "";
     host.style.padding = "";
     host.style.color = "";
@@ -273,6 +323,40 @@
       host.textContent = source.message;
       host.style.padding = "24px";
       host.style.color = "var(--text, #fff)";
+      return;
+    }
+
+    if (source.type === "vplayer") {
+      const loading = document.createElement("div");
+      loading.className = "player-loading";
+      loading.textContent = "Carregando VPlayer e identificando as faixas do MKV...";
+      host.appendChild(loading);
+      try {
+        const modules = await loadVPlayer();
+        if (requestId !== playerRequestId || !$("playerDialog").open) return;
+        host.innerHTML = "";
+        activeVPlayerRoot = modules.createRoot(host);
+        activeVPlayerRoot.render(modules.React.createElement(modules.VideoPlayer, {
+          src: source.src,
+          type: "video/x-matroska",
+          title: video.title,
+          embeddedTracks: true,
+          autoplay: true,
+          lang: "pt-BR",
+          persistPreferences: true,
+          onError: (message) => showDriveFallback(host, video, requestId, message)
+        }));
+        window.setTimeout(() => {
+          if (requestId !== playerRequestId || !$("playerDialog").open || !activeVPlayerRoot) return;
+          const playerElement = host.querySelector("video");
+          if (playerElement && playerElement.error) {
+            showDriveFallback(host, video, requestId, playerElement.error.message || "Falha ao ler o vídeo remoto.");
+          }
+        }, 18000);
+      } catch (error) {
+        console.error("LUMITUBE / VPlayer:", error);
+        showDriveFallback(host, video, requestId, error && error.message ? error.message : error);
+      }
       return;
     }
 
@@ -492,8 +576,19 @@
   $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
   $("adminClose").addEventListener("click", () => $("adminDialog").close());
   $("playerClose").addEventListener("click", () => {
+    if (activeVPlayerRoot) {
+      try { activeVPlayerRoot.unmount(); } catch {}
+      activeVPlayerRoot = null;
+    }
     $("playerHost").innerHTML = "";
     $("playerDialog").close();
+  });
+  $("playerDialog").addEventListener("close", () => {
+    if (activeVPlayerRoot) {
+      try { activeVPlayerRoot.unmount(); } catch {}
+      activeVPlayerRoot = null;
+    }
+    $("playerHost").innerHTML = "";
   });
   $("cancelEdit").addEventListener("click", resetForm);
   $("exportCatalog").addEventListener("click", exportCatalog);
