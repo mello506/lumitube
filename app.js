@@ -161,7 +161,34 @@
     }
   }
 
-  function playerSource(url) {
+  function isMkvVideo(url, video) {
+    const candidates = [url, video && video.title];
+    return candidates.some((value) => {
+      if (!value) return false;
+      try {
+        const parsed = new URL(value, window.location.href);
+        return /\.mkv$/i.test(decodeURIComponent(parsed.pathname));
+      } catch {
+        return /\.mkv(?:[?#]|$)/i.test(String(value));
+      }
+    });
+  }
+
+  function driveMediaUrl(url) {
+    try {
+      const parsed = new URL(url);
+      if (!/(^|\.)drive\.google\.com$/i.test(parsed.hostname)) return url;
+      const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = match ? match[1] : parsed.searchParams.get("id");
+      return id
+        ? "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(id)
+        : url;
+    } catch {
+      return url;
+    }
+  }
+
+  function playerSource(url, video) {
     const resolvedUrl = resolveFantasyUrl(url);
     if (isFantasyUrl(url) && resolvedUrl === url) {
       return {
@@ -170,9 +197,13 @@
       };
     }
 
-    const drive = normalizeDriveUrl(resolvedUrl);
     try {
       const parsed = new URL(resolvedUrl);
+      if (isMkvVideo(url, video)) {
+        return { type: "mkv", src: driveMediaUrl(resolvedUrl) };
+      }
+
+      const drive = normalizeDriveUrl(resolvedUrl);
       if (drive && /(^|\.)drive\.google\.com$/i.test(parsed.hostname)) {
         return { type: "iframe", src: drive };
       }
@@ -188,24 +219,84 @@
     return { type: "iframe", src: resolvedUrl };
   }
 
-  function playVideo(id) {
+  let moviPlayerPromise = null;
+  let playerRequestId = 0;
+
+  function loadMoviPlayer() {
+    if (!moviPlayerPromise) {
+      moviPlayerPromise = import("https://cdn.jsdelivr.net/npm/movi-player@0.4.1/dist/element.js")
+        .then(() => customElements.whenDefined("movi-player"))
+        .catch((error) => {
+          moviPlayerPromise = null;
+          throw error;
+        });
+    }
+    return moviPlayerPromise;
+  }
+
+  async function playVideo(id) {
     const video = allVideos().find((item) => item.id === id);
     if (!video) return;
+
+    const requestId = ++playerRequestId;
     $("playerTitle").textContent = video.title;
     $("playerDescription").textContent = video.description || "";
-    const source = playerSource(video.url);
-    if (source.type === "error") {
-      $("playerHost").textContent = source.message;
-      $("playerHost").style.padding = "24px";
-      $("playerHost").style.color = "var(--text, #fff)";
-    } else {
-      $("playerHost").style.padding = "";
-      $("playerHost").style.color = "";
-      $("playerHost").innerHTML = source.type === "video"
-        ? '<video controls autoplay playsinline src="' + escapeHtml(source.src) + '"></video>'
-        : '<iframe src="' + escapeHtml(source.src) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
-    }
+    const source = playerSource(video.url, video);
+    const host = $("playerHost");
+
+    host.innerHTML = "";
+    host.style.padding = "";
+    host.style.color = "";
     $("playerDialog").showModal();
+
+    if (source.type === "error") {
+      host.textContent = source.message;
+      host.style.padding = "24px";
+      host.style.color = "var(--text, #fff)";
+      return;
+    }
+
+    if (source.type === "mkv") {
+      const loading = document.createElement("div");
+      loading.className = "player-loading";
+      loading.textContent = "Preparando reprodução MKV...";
+      host.appendChild(loading);
+
+      try {
+        await loadMoviPlayer();
+        if (requestId !== playerRequestId || !$("playerDialog").open) return;
+
+        host.innerHTML = "";
+        const player = document.createElement("movi-player");
+        player.setAttribute("src", source.src);
+        player.setAttribute("controls", "");
+        player.setAttribute("autoplay", "");
+        player.setAttribute("playsinline", "");
+        player.setAttribute("theme", "dark");
+        player.setAttribute("sw", "auto");
+        player.setAttribute("subtitlepicker", "");
+        player.style.width = "100%";
+        player.style.height = "100%";
+        player.style.display = "block";
+
+        player.addEventListener("error", (event) => {
+          const detail = event.detail && (event.detail.message || event.detail);
+          console.error("LUMITUBE / Movi-Player:", detail || event);
+        });
+
+        host.appendChild(player);
+      } catch (error) {
+        console.error("LUMITUBE: não foi possível carregar Movi-Player.", error);
+        if (requestId !== playerRequestId) return;
+        host.textContent = "Não foi possível iniciar o player MKV. Verifique a conexão e tente novamente.";
+        host.style.padding = "24px";
+      }
+      return;
+    }
+
+    host.innerHTML = source.type === "video"
+      ? '<video controls autoplay playsinline src="' + escapeHtml(source.src) + '"></video>'
+      : '<iframe src="' + escapeHtml(source.src) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
   }
 
   function exportCatalog() {
