@@ -248,7 +248,7 @@
     if (!vplayerModulesPromise) {
       vplayerModulesPromise = Promise.all([
         import("https://esm.sh/react@19.2.8"),
-        import("https://esm.sh/react-dom@19.2.8/client"),
+        import("https://esm.sh/react-dom@19.2.8/client?external=react"),
         import("https://esm.sh/@vplayer/react@0.4.5?external=react,react-dom")
       ]).then(([ReactModule, ReactDOMModule, VPlayerModule]) => ({
         React: ReactModule.default,
