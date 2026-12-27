@@ -280,6 +280,20 @@
     }
   }
 
+  function describeShakaError(error) {
+    const parts = [];
+    if (error && error.code) parts.push("Código Shaka: " + error.code);
+    if (error && error.message) parts.push("Mensagem: " + error.message);
+    const data = error && Array.isArray(error.data) ? error.data : [];
+    if (data[0]) parts.push("Endereço solicitado: " + String(data[0]));
+    if (data[1]) {
+      const original = data[1];
+      parts.push("Erro original: " + (original && original.message ? original.message : String(original)));
+    }
+    if (data[2] !== undefined) parts.push("Tipo de requisição: " + String(data[2]));
+    return parts.join("\\n") || String(error || "Erro de rede sem detalhes.");
+  }
+
   function showShakaError(host, message, requestId) {
     if (requestId !== playerRequestId || !$("playerDialog").open) return;
     destroyShakaPlayer();
@@ -289,7 +303,8 @@
     const title = document.createElement("strong");
     title.textContent = "O Shaka Player não conseguiu abrir este MKV.";
     const detail = document.createElement("p");
-    detail.textContent = String(message || "Falha ao acessar o fluxo remoto.").slice(0, 900);
+    detail.style.whiteSpace = "pre-wrap";
+    detail.textContent = String(message || "Falha ao acessar o fluxo remoto.").slice(0, 1800);
     const note = document.createElement("p");
     note.textContent = "O Shaka precisa que a origem permita CORS e HTTP Range (resposta 206). Esta mensagem ajuda a identificar se o bloqueio vem do Google Drive ou do formato do arquivo.";
     box.append(title, detail, note);
@@ -335,8 +350,7 @@
       player.addEventListener("error", (event) => {
         const error = event.detail || {};
         console.error("LUMITUBE / Shaka Player:", error);
-        const parts = [error.message, error.code ? "Código Shaka: " + error.code : "", error.data ? JSON.stringify(error.data) : ""].filter(Boolean);
-        showShakaError(host, parts.join(" — ") || "Erro ao ler o arquivo MKV.", requestId);
+        showShakaError(host, describeShakaError(error), requestId);
       });
 
       if (shaka.ui && shaka.ui.Overlay) {
@@ -370,7 +384,7 @@
       });
     } catch (error) {
       console.error("LUMITUBE / Shaka Player:", error);
-      showShakaError(host, error && error.message ? error.message : error, requestId);
+      showShakaError(host, describeShakaError(error), requestId);
     }
   }
 
