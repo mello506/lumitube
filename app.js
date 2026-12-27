@@ -220,10 +220,6 @@
         if (isDrive) {
           const driveMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
           const driveId = driveMatch ? driveMatch[1] : parsed.searchParams.get("id");
-          if (driveId) {
-            const state = encodeURIComponent(JSON.stringify({ ids: [driveId], action: "open" }));
-            return { type: "movi-drive", src: "https://moviplayer.com/drive?state=" + state };
-          }
           return { type: "iframe", src: normalizeDriveUrl(resolvedUrl) };
         }
         // Para MKV hospedado fora do Drive, usa o endereço direto sem conversão.
@@ -421,13 +417,6 @@
     $("playerDescription").textContent = video.description || "";
     const source = playerSource(video.url, video);
     const host = $("playerHost");
-
-    if (source.type === "movi-drive") {
-      const popup = window.open(source.src, "_blank");
-      if (popup) popup.opener = null;
-      else showToast("O navegador bloqueou a abertura do Movi-Player. Permita pop-ups para o LUMITUBE.");
-      return;
-    }
 
     destroyShakaPlayer();
     host.innerHTML = "";
