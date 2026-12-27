@@ -1,4 +1,32 @@
 {
   "version": 1,
-  "videos": []
+  "videos": [
+    {
+      "id": "teste-lumi-001",
+      "title": "A Hora do Lobisomem",
+      "category": "Terror",
+      "duration": "",
+      "url": "https://lumitube-resolver.netlify.app/4:/A%20Hora%20do%20Lobisomem.1985.FHD.DUAL.mkv",
+      "poster": "",
+      "description": "Filme de teste da biblioteca compartilhada."
+    },
+    {
+      "id": "teste-lumi-002",
+      "title": "O Lobisomem",
+      "category": "Terror",
+      "duration": "",
+      "url": "https://lumitube-resolver.netlify.app/4:/O%20Lobisomem.2010.VE.FHD.DUAL.LEG.mkv",
+      "poster": "",
+      "description": "Filme de teste da biblioteca compartilhada."
+    },
+    {
+      "id": "teste-lumi-003",
+      "title": "Um Lobisomem Americano em Londres",
+      "category": "Terror",
+      "duration": "",
+      "url": "https://lumitube-resolver.netlify.app/4:/Um%20Lobisomem%20Americano%20em%20Londres.1981.FHD.DUAL.LEG.LS.mkv",
+      "poster": "",
+      "description": "Filme de teste da biblioteca compartilhada."
+    }
+  ]
 }
