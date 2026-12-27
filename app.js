@@ -113,10 +113,46 @@
     $("videoTitle").focus();
   }
 
+  let fantasyLinks = new Map();
+
+  function normalizeFantasyKey(value) {
+    try {
+      const parsed = new URL(value, window.location.href);
+      parsed.hash = "";
+      return parsed.href.replace(/\/$/, "");
+    } catch {
+      return String(value || "").trim().replace(/\/$/, "");
+    }
+  }
+
+  function resolveFantasyUrl(url) {
+    const exact = fantasyLinks.get(normalizeFantasyKey(url));
+    if (exact) return exact;
+    try {
+      const requested = new URL(url, window.location.href);
+      const requestedPath = decodeURIComponent(requested.pathname).replace(/\/$/, "");
+      for (const [fantasyKey, realUrl] of fantasyLinks.entries()) {
+        const candidate = new URL(fantasyKey, window.location.href);
+        if (decodeURIComponent(candidate.pathname).replace(/\/$/, "") === requestedPath) return realUrl;
+      }
+    } catch {
+      // Mantém o endereço original quando não for possível comparar as URLs.
+    }
+    return url;
+  }
+
+  function isFantasyUrl(url) {
+    try {
+      return new URL(url, window.location.href).hostname.toLowerCase() === "lumitube-resolver.netlify.app";
+    } catch {
+      return false;
+    }
+  }
+
   function normalizeDriveUrl(url) {
     try {
       const parsed = new URL(url);
-      if (!/drive\.google\.com$/i.test(parsed.hostname)) return null;
+      if (!/(^|\.)drive\.google\.com$/i.test(parsed.hostname)) return null;
       const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
       const id = match ? match[1] : parsed.searchParams.get("id");
       return id ? "https://drive.google.com/file/d/" + encodeURIComponent(id) + "/preview" : url;
@@ -126,10 +162,20 @@
   }
 
   function playerSource(url) {
-    const drive = normalizeDriveUrl(url);
-    if (drive && drive !== url) return { type: "iframe", src: drive };
+    const resolvedUrl = resolveFantasyUrl(url);
+    if (isFantasyUrl(url) && resolvedUrl === url) {
+      return {
+        type: "error",
+        message: "Link fantasia não localizado. O arquivo mapa_links.json precisa estar publicado na raiz do site do LUMITUBE."
+      };
+    }
+
+    const drive = normalizeDriveUrl(resolvedUrl);
     try {
-      const parsed = new URL(url);
+      const parsed = new URL(resolvedUrl);
+      if (drive && /(^|\.)drive\.google\.com$/i.test(parsed.hostname)) {
+        return { type: "iframe", src: drive };
+      }
       if (/(^|\.)youtube\.com$/i.test(parsed.hostname) || parsed.hostname === "youtu.be") {
         let id = parsed.hostname === "youtu.be" ? parsed.pathname.slice(1) : parsed.searchParams.get("v");
         const shorts = parsed.pathname.match(/\/shorts\/([^/]+)/);
@@ -137,8 +183,9 @@
         if (id) return { type: "iframe", src: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) };
       }
     } catch {}
-    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return { type: "video", src: url };
-    return { type: "iframe", src: url };
+
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(resolvedUrl)) return { type: "video", src: resolvedUrl };
+    return { type: "iframe", src: resolvedUrl };
   }
 
   function playVideo(id) {
@@ -147,9 +194,17 @@
     $("playerTitle").textContent = video.title;
     $("playerDescription").textContent = video.description || "";
     const source = playerSource(video.url);
-    $("playerHost").innerHTML = source.type === "video"
-      ? '<video controls autoplay playsinline src="' + escapeHtml(source.src) + '"></video>'
-      : '<iframe src="' + escapeHtml(source.src) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+    if (source.type === "error") {
+      $("playerHost").textContent = source.message;
+      $("playerHost").style.padding = "24px";
+      $("playerHost").style.color = "var(--text, #fff)";
+    } else {
+      $("playerHost").style.padding = "";
+      $("playerHost").style.color = "";
+      $("playerHost").innerHTML = source.type === "video"
+        ? '<video controls autoplay playsinline src="' + escapeHtml(source.src) + '"></video>'
+        : '<iframe src="' + escapeHtml(source.src) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="eager"></iframe>';
+    }
     $("playerDialog").showModal();
   }
 
@@ -191,14 +246,35 @@
   }
 
   async function loadPublishedCatalog() {
-    try {
-      const response = await fetch("./catalog.json", { cache: "no-store" });
-      if (!response.ok) return;
-      const data = await response.json();
-      if (Array.isArray(data.videos)) published.push(...data.videos);
-    } catch {
-      // O catálogo vazio é válido durante a configuração inicial.
-    }
+    const catalogTask = fetch("./catalog.json", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (data && Array.isArray(data.videos)) published.push(...data.videos);
+      })
+      .catch(() => {
+        // O catálogo vazio é válido durante a configuração inicial.
+      });
+
+    const mapTask = fetch("./mapa_links.json", { cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) throw new Error("mapa_links.json não encontrado");
+        return response.json();
+      })
+      .then((data) => {
+        if (!data || Array.isArray(data) || typeof data !== "object") throw new Error("Formato inválido do mapa de links");
+        fantasyLinks = new Map();
+        Object.entries(data).forEach(([fantasyUrl, realUrl]) => {
+          if (typeof realUrl === "string" && realUrl.trim()) {
+            fantasyLinks.set(normalizeFantasyKey(fantasyUrl), realUrl.trim());
+          }
+        });
+      })
+      .catch((error) => {
+        fantasyLinks = new Map();
+        console.warn("LUMITUBE: falha ao carregar mapa_links.json.", error);
+      });
+
+    await Promise.all([catalogTask, mapTask]);
   }
 
   $("videoForm").addEventListener("submit", (event) => {
