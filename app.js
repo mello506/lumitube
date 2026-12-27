@@ -1,0 +1,257 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "lumitube_local_videos_v1";
+  const $ = (id) => document.getElementById(id);
+  const published = [];
+  let localVideos = loadLocalVideos();
+  let toastTimer;
+
+  function loadLocalVideos() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(value) ? value : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalVideos() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(localVideos));
+    render();
+    renderAdminList();
+  }
+
+  function allVideos() {
+    return [...published, ...localVideos];
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+  }
+
+  function showToast(message) {
+    const toast = $("toast");
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  function render() {
+    const query = $("searchInput").value.trim().toLocaleLowerCase("pt-BR");
+    const category = $("categoryFilter").value;
+    const videos = allVideos().filter((video) => {
+      const haystack = [video.title, video.category, video.description].join(" ").toLocaleLowerCase("pt-BR");
+      return (!query || haystack.includes(query)) && (!category || video.category === category);
+    });
+    $("resultCount").textContent = videos.length + (videos.length === 1 ? " vídeo" : " vídeos");
+    $("videoGrid").innerHTML = videos.map((video) => {
+      const poster = video.poster
+        ? '<img src="' + escapeHtml(video.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
+        : '<span class="poster-fallback">▶</span>';
+      return '<article class="video-card" data-play="' + escapeHtml(video.id) + '">' +
+        '<div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div>' +
+        '<div class="video-meta"><h3>' + escapeHtml(video.title) + '</h3><p>' +
+        escapeHtml(video.category || "Sem categoria") +
+        (video.duration ? " · " + escapeHtml(video.duration) : "") + '</p></div></article>';
+    }).join("");
+    $("emptyState").classList.toggle("hidden", allVideos().length > 0);
+    $("videoGrid").classList.toggle("hidden", videos.length === 0);
+    if (allVideos().length && videos.length === 0) {
+      $("videoGrid").innerHTML = "";
+      $("emptyState").classList.remove("hidden");
+      $("emptyState").querySelector("h3").textContent = "Nenhum vídeo encontrado";
+      $("emptyState").querySelector("p").textContent = "Tente outra busca ou categoria.";
+      $("emptyAdd").classList.add("hidden");
+    } else {
+      $("emptyState").querySelector("h3").textContent = "Sua biblioteca está pronta";
+      $("emptyState").querySelector("p").textContent = "Adicione o primeiro vídeo pelo botão Administração.";
+      $("emptyAdd").classList.remove("hidden");
+    }
+    updateCategories();
+  }
+
+  function updateCategories() {
+    const select = $("categoryFilter");
+    const current = select.value;
+    const categories = [...new Set(allVideos().map((v) => v.category).filter(Boolean))].sort((a,b) => a.localeCompare(b, "pt-BR"));
+    select.innerHTML = '<option value="">Todas as categorias</option>' +
+      categories.map((category) => '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>').join("");
+    select.value = categories.includes(current) ? current : "";
+  }
+
+  function renderAdminList() {
+    $("adminCount").textContent = String(localVideos.length);
+    $("adminList").innerHTML = localVideos.length ? localVideos.map((video) =>
+      '<div class="admin-item"><div><strong>' + escapeHtml(video.title) + '</strong><small>' +
+      escapeHtml(video.category || "Sem categoria") + '</small></div><div class="admin-item-actions">' +
+      '<button class="button button-outline" data-edit="' + escapeHtml(video.id) + '">Editar</button>' +
+      '<button class="button button-outline" data-delete="' + escapeHtml(video.id) + '">Excluir</button></div></div>'
+    ).join("") : '<p class="small-note">Nenhum vídeo adicionado neste navegador.</p>';
+  }
+
+  function resetForm() {
+    $("videoForm").reset();
+    $("videoId").value = "";
+    $("saveVideo").textContent = "Salvar vídeo";
+  }
+
+  function editVideo(id) {
+    const video = localVideos.find((item) => item.id === id);
+    if (!video) return;
+    $("videoId").value = video.id;
+    $("videoTitle").value = video.title || "";
+    $("videoCategory").value = video.category || "";
+    $("videoDuration").value = video.duration || "";
+    $("videoUrl").value = video.url || "";
+    $("videoPoster").value = video.poster || "";
+    $("videoDescription").value = video.description || "";
+    $("saveVideo").textContent = "Atualizar vídeo";
+    $("videoTitle").focus();
+  }
+
+  function normalizeDriveUrl(url) {
+    try {
+      const parsed = new URL(url);
+      if (!/drive\.google\.com$/i.test(parsed.hostname)) return null;
+      const match = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = match ? match[1] : parsed.searchParams.get("id");
+      return id ? "https://drive.google.com/file/d/" + encodeURIComponent(id) + "/preview" : url;
+    } catch {
+      return url;
+    }
+  }
+
+  function playerSource(url) {
+    const drive = normalizeDriveUrl(url);
+    if (drive && drive !== url) return { type: "iframe", src: drive };
+    try {
+      const parsed = new URL(url);
+      if (/(^|\.)youtube\.com$/i.test(parsed.hostname) || parsed.hostname === "youtu.be") {
+        let id = parsed.hostname === "youtu.be" ? parsed.pathname.slice(1) : parsed.searchParams.get("v");
+        const shorts = parsed.pathname.match(/\/shorts\/([^/]+)/);
+        if (shorts) id = shorts[1];
+        if (id) return { type: "iframe", src: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) };
+      }
+    } catch {}
+    if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return { type: "video", src: url };
+    return { type: "iframe", src: url };
+  }
+
+  function playVideo(id) {
+    const video = allVideos().find((item) => item.id === id);
+    if (!video) return;
+    $("playerTitle").textContent = video.title;
+    $("playerDescription").textContent = video.description || "";
+    const source = playerSource(video.url);
+    $("playerHost").innerHTML = source.type === "video"
+      ? '<video controls autoplay playsinline src="' + escapeHtml(source.src) + '"></video>'
+      : '<iframe src="' + escapeHtml(source.src) + '" title="' + escapeHtml(video.title) + '" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
+    $("playerDialog").showModal();
+  }
+
+  function exportCatalog() {
+    const data = JSON.stringify({ version: 1, videos: localVideos }, null, 2);
+    const blob = new Blob([data], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "lumitube-catalogo.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    showToast("Catálogo exportado.");
+  }
+
+  async function importCatalog(file) {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const videos = Array.isArray(data) ? data : data.videos;
+      if (!Array.isArray(videos)) throw new Error("Formato inválido");
+      const clean = videos.filter((v) => v && typeof v.title === "string" && typeof v.url === "string")
+        .map((v) => ({
+          id: String(v.id || crypto.randomUUID()),
+          title: v.title.slice(0, 120),
+          category: String(v.category || "").slice(0, 50),
+          duration: String(v.duration || "").slice(0, 20),
+          url: v.url,
+          poster: String(v.poster || ""),
+          description: String(v.description || "").slice(0, 600)
+        }));
+      localVideos = clean;
+      saveLocalVideos();
+      showToast(clean.length + " vídeos importados.");
+    } catch {
+      showToast("Não foi possível importar: JSON inválido.");
+    }
+    $("importCatalog").value = "";
+  }
+
+  async function loadPublishedCatalog() {
+    try {
+      const response = await fetch("./catalog.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data.videos)) published.push(...data.videos);
+    } catch {
+      // O catálogo vazio é válido durante a configuração inicial.
+    }
+  }
+
+  $("videoForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const id = $("videoId").value || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    const video = {
+      id,
+      title: $("videoTitle").value.trim(),
+      category: $("videoCategory").value.trim(),
+      duration: $("videoDuration").value.trim(),
+      url: $("videoUrl").value.trim(),
+      poster: $("videoPoster").value.trim(),
+      description: $("videoDescription").value.trim()
+    };
+    if (!video.title || !video.url) return;
+    const index = localVideos.findIndex((item) => item.id === id);
+    if (index >= 0) localVideos[index] = video;
+    else localVideos.push(video);
+    saveLocalVideos();
+    resetForm();
+    showToast("Vídeo salvo neste navegador.");
+  });
+
+  $("adminList").addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-edit]");
+    const del = event.target.closest("[data-delete]");
+    if (edit) editVideo(edit.dataset.edit);
+    if (del && confirm("Excluir este vídeo deste navegador?")) {
+      localVideos = localVideos.filter((video) => video.id !== del.dataset.delete);
+      saveLocalVideos();
+      resetForm();
+      showToast("Vídeo excluído.");
+    }
+  });
+
+  $("videoGrid").addEventListener("click", (event) => {
+    const card = event.target.closest("[data-play]");
+    if (card) playVideo(card.dataset.play);
+  });
+
+  $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
+  $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
+  $("adminClose").addEventListener("click", () => $("adminDialog").close());
+  $("playerClose").addEventListener("click", () => {
+    $("playerHost").innerHTML = "";
+    $("playerDialog").close();
+  });
+  $("cancelEdit").addEventListener("click", resetForm);
+  $("exportCatalog").addEventListener("click", exportCatalog);
+  $("importCatalog").addEventListener("change", (event) => importCatalog(event.target.files[0]));
+  $("searchInput").addEventListener("input", render);
+  $("categoryFilter").addEventListener("change", render);
+
+  loadPublishedCatalog().then(render);
+  renderAdminList();
+})();
