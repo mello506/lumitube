@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10131b">
-  <meta name="description" content="LUMITUBE — catálogo pessoal de vídeos.">
+  <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
@@ -50,7 +50,7 @@
 
   <dialog id="adminDialog" class="dialog">
     <div class="dialog-header"><div><p class="eyebrow">GERENCIAMENTO</p><h2>Administração local</h2></div><button class="icon-button" id="adminClose" aria-label="Fechar" type="button">×</button></div>
-    <p class="notice">Nesta versão inicial, as alterações ficam salvas somente neste navegador. Use “Exportar catálogo” para guardar uma cópia. A publicação dessas alterações para todos será integrada em uma próxima etapa.</p>
+    <p class="notice">As alterações ficam como rascunho neste navegador até serem publicadas. Para atualizar a biblioteca de todos os usuários, informe o token pessoal do GitHub com permissão Contents: Read and write somente neste repositório. O token é usado apenas durante esta sessão e não é gravado no catálogo.</p>
     <form id="videoForm" class="video-form">
       <input type="hidden" id="videoId">
       <label>Título<input id="videoTitle" required maxlength="120" placeholder="Nome do vídeo"></label>
@@ -63,10 +63,14 @@
       <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
       <div class="form-actions"><button class="button button-primary" type="submit" id="saveVideo">Salvar vídeo</button><button class="button button-outline" type="button" id="cancelEdit">Limpar</button></div>
     </form>
-    <div class="admin-list-heading"><h3>Vídeos adicionados neste navegador</h3><span id="adminCount">0</span></div>
+    <div class="form-row" style="margin-top:16px;align-items:end">
+      <label>Token GitHub do administrador<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
+      <button class="button button-primary" id="publishCatalog" type="button">Publicar biblioteca compartilhada</button>
+    </div>
+    <div class="admin-list-heading"><h3>Filmes no catálogo de trabalho</h3><span id="adminCount">0</span></div>
     <div id="adminList" class="admin-list"></div>
     <div class="data-actions"><button class="button button-outline" id="exportCatalog" type="button">Exportar catálogo JSON</button><label class="button button-outline import-label">Importar catálogo JSON<input id="importCatalog" type="file" accept=".json,application/json" hidden></label></div>
-    <p class="small-note">Não coloque senhas, tokens ou chaves privadas nesta página. Ela é pública e ainda não possui autenticação segura no servidor.</p>
+    <p class="small-note">O endereço de usuário não mostra os controles administrativos. O endereço administrativo permite preparar alterações, mas somente um token GitHub com permissão de escrita neste repositório consegue publicar a biblioteca central. Não compartilhe esse token.</p>
   </dialog>
 
   <dialog id="playerDialog" class="dialog player-dialog">
