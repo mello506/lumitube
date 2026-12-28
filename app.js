@@ -130,11 +130,8 @@
     if(searching)return;
     const view=$("selectionView");
     if(activeView==="home") {
-      view.innerHTML='<div class="selection-intro"><h3>Explore '+(activeMain==="FILMES"?"filmes":"conteúdos")+' por:</h3><p>Escolha uma forma de organização para abrir as opções disponíveis.</p></div>'+
-        '<div class="selection-options">'+
-        '<button class="selection-card" type="button" data-mode="collection"><span>▤</span><strong>Coleções</strong><small>Escolha uma coleção</small></button>'+
-        '<button class="selection-card" type="button" data-mode="genre"><span>◇</span><strong>Gêneros</strong><small>Escolha um gênero</small></button>'+
-        '<button class="selection-card" type="button" data-mode="letter"><span>AZ</span><strong>Alfabético</strong><small>Escolha uma letra</small></button></div>';
+      view.innerHTML="";
+      view.classList.add("hidden");
       return;
     }
     const source=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):pool.map(v=>v.letter);
