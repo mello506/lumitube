@@ -62,7 +62,23 @@
     if (IS_ADMIN) return localVideos;
     if (IS_COLLECTION_TAB && localVideos.length) {
       const merged = new Map(published.map(video => [String(video.id), normalizeVideo(video)]));
-      localVideos.forEach(video => merged.set(String(video.id), normalizeVideo(video)));
+      localVideos.forEach(localVideo => {
+        const local = normalizeVideo(localVideo);
+        const remote = merged.get(String(local.id));
+        if (!remote) {
+          merged.set(String(local.id), local);
+          return;
+        }
+        merged.set(String(local.id), {
+          ...remote,
+          ...local,
+          collection: String(local.collection || remote.collection || ""),
+          poster: String(local.poster || remote.poster || ""),
+          genre: String(local.genre || remote.genre || ""),
+          description: String(local.description || remote.description || ""),
+          url: String(local.url || remote.url || "")
+        });
+      });
       return [...merged.values()];
     }
     return published;
@@ -78,8 +94,15 @@
     const toast = $("toast");
     toast.textContent = message;
     toast.classList.add("show");
+    const status = $("adminActionStatus");
+    if (status && IS_ADMIN) {
+      status.textContent = message;
+      status.classList.remove("hidden");
+      status.classList.toggle("status-error", /falha|inválid|informe|não foi possível|limite atingido/i.test(message));
+      status.classList.toggle("status-success", !status.classList.contains("status-error"));
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 6500);
   }
 
   function collectionMetaFor(name) {
@@ -1249,6 +1272,12 @@
   });
 
   if (IS_ADMIN) {
+    const adminDialog = $("adminDialog");
+    const toastNode = $("toast");
+    const dialogHeader = adminDialog.querySelector(".dialog-header");
+    if (dialogHeader && toastNode.parentElement !== adminDialog) {
+      adminDialog.insertBefore(toastNode, dialogHeader.nextSibling);
+    }
     $("adminOpen").hidden = false;
     $("emptyAdd").hidden = false;
     $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
