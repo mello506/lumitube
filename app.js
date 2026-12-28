@@ -5,14 +5,18 @@
   const DRAFT_STORAGE_KEY = "lumitube_shared_catalog_draft_v1";
   const DRAFT_SYNC_KEY = "lumitube_catalog_initial_sync_v2";
   const COLLECTION_META_KEY = "lumitube_collection_metadata_v1";
-  const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
+  const PAGE_PARAMS = new URLSearchParams(window.location.search);
+  const IS_ADMIN = PAGE_PARAMS.get("modo") === "admin";
+  const COLLECTION_TAB_NAME = String(PAGE_PARAMS.get("colecao") || "").trim();
+  const COLLECTION_TAB_TYPE = String(PAGE_PARAMS.get("tipo") || "FILMES").toUpperCase();
+  const IS_COLLECTION_TAB = Boolean(COLLECTION_TAB_NAME);
   const GITHUB_REPO = "mello506/lumitube";
   const CATALOG_FILES = { FILMES:"catalog_filmes.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
   const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
   const published = [];
   let localVideos = IS_ADMIN ? loadDraftVideos() : [];
-  let activeMain = "FILMES", activeSeriesType = "SERIES", activeMode = "", activeValue = "", activeView = "home";
+  let activeMain = IS_COLLECTION_TAB && COLLECTION_TAB_TYPE !== "FILMES" ? "SERIES" : "FILMES", activeSeriesType = CONTENT_TYPES.includes(COLLECTION_TAB_TYPE) && COLLECTION_TAB_TYPE !== "FILMES" ? COLLECTION_TAB_TYPE : "SERIES", activeMode = IS_COLLECTION_TAB ? "collection" : "", activeValue = COLLECTION_TAB_NAME, activeView = IS_COLLECTION_TAB ? "results" : "home";
   let toastTimer;
   let collectionMetadata = {};
 
@@ -86,16 +90,33 @@
   function renderCollectionDetail(videos, name) {
     const meta = collectionMetaFor(name);
     const art = meta.fanart
-      ? '<img class="collection-hero-art" src="' + escapeHtml(meta.fanart) + '" alt="" onerror="this.remove()">' 
+      ? '<img class="collection-hero-art" src="' + escapeHtml(meta.fanart) + '" alt="" onerror="this.remove()">'
       : '<div class="collection-hero-placeholder"></div>';
     const description = meta.description
       ? '<p>' + escapeHtml(meta.description) + '</p>'
       : '<p>Explore os filmes desta coleção.</p>';
-    return '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><div class="video-grid collection-movie-grid">' + videos.map(collectionMovieCard).join("") + '</div>';
+    const back = '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-close-collection>← Voltar ao LUMITUBE</button></div>';
+    const cards = videos.map(collectionMovieCard).join("");
+    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2><span>' + videos.length + (videos.length === 1 ? ' título' : ' títulos') + '</span></div><div class="collection-movie-grid">' + cards + '</div></section>';
+  }
+
+  function openCollectionTab(name) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("modo");
+    url.searchParams.set("colecao", name);
+    url.searchParams.set("tipo", currentType());
+    const tab = window.open(url.toString(), "_blank");
+    if (!tab) showToast("O navegador bloqueou a nova aba. Permita pop-ups para o LUMITUBE.");
+  }
+
+  function closeCollectionTab() {
+    if (window.opener && !window.opener.closed) window.close();
+    else window.location.href = "./";
   }
 
   function render() {
-    const query=$("searchInput").value.trim().toLocaleLowerCase("pt-BR");
+    if (IS_COLLECTION_TAB) document.body.classList.add("collection-standalone");
+    const query = IS_COLLECTION_TAB ? "" : $("searchInput").value.trim().toLocaleLowerCase("pt-BR");
     const type=currentType();
     const pool=allVideos().map(normalizeVideo).filter(v=>v.type===type);
     const searching=Boolean(query);
@@ -1210,6 +1231,8 @@
   });
 
   $("collectionDetail").addEventListener("click", event => {
+    const close = event.target.closest("[data-close-collection]");
+    if (close) { closeCollectionTab(); return; }
     const card = event.target.closest("[data-play]");
     if (card) playVideo(card.dataset.play);
   });
@@ -1255,7 +1278,10 @@
   $("selectionView").addEventListener("click",e=>{
     const mode=e.target.closest("[data-mode]"),value=e.target.closest("[data-value]"),home=e.target.closest("[data-home]");
     if(mode)selectMode(mode.dataset.mode);
-    else if(value){activeValue=value.dataset.value;activeView="results";render();}
+    else if(value){
+      if(activeMode==="collection") openCollectionTab(value.dataset.value);
+      else {activeValue=value.dataset.value;activeView="results";render();}
+    }
     else if(home){activeMode="";activeValue="";activeView="home";render();}
   });
   $("backToSelection").addEventListener("click",()=>{
@@ -1265,6 +1291,15 @@
   });
   $("videoTitle").addEventListener("input",()=>{if(!$("videoLetter").value.trim())$("videoLetter").value=$("videoTitle").value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase();});
 
-  loadPublishedCatalog().then(render);
+  if (IS_COLLECTION_TAB) document.body.classList.add("collection-standalone");
+  loadPublishedCatalog().then(() => {
+    if (IS_COLLECTION_TAB) {
+      activeMode = "collection";
+      activeValue = COLLECTION_TAB_NAME;
+      activeView = "results";
+      if (!CONTENT_TYPES.includes(COLLECTION_TAB_TYPE)) { activeMain = "FILMES"; activeSeriesType = "SERIES"; }
+    }
+    render();
+  });
   renderAdminList();
 })();
