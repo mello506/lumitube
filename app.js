@@ -20,6 +20,7 @@
     item.collection = String(item.collection || "");
     item.genre = String(item.genre || item.category || "");
     item.category = item.genre;
+    item.featured = item.featured === true;
     const first = String(item.title || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase();
     item.letter = String(item.letter || first || "#").toUpperCase().slice(0,1);
     if (!/^[A-Z]$/.test(item.letter)) item.letter = "#";
@@ -73,6 +74,7 @@
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
     const showResults=searching||activeView==="results";
+    renderFeaturedHome(!searching && activeView==="home");
     $("videoGrid").innerHTML=videos.map(v=>{
       const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
       const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
@@ -90,6 +92,27 @@
     $("selectionLabel").textContent=searching?"Busca: "+$("searchInput").value.trim():(activeMode==="letter"?"Letra ":activeMode==="genre"?"Gênero: ":"Coleção: ")+activeValue;
     $("backToSelection").textContent=searching?"← Voltar ao catálogo":"← Voltar às opções";
     renderNavigation(pool,searching);
+  }
+
+  function renderFeaturedHome(show) {
+    const section=$("featuredHome");
+    section.classList.toggle("hidden",!show);
+    if(!show)return;
+    const videos=allVideos().map(normalizeVideo);
+    const movies=videos.filter(v=>v.type==="FILMES"&&v.featured).slice(0,10);
+    const series=videos.filter(v=>v.type!=="FILMES"&&v.featured).slice(0,10);
+    const card=v=>{
+      const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
+      const typeLabel=v.type==="SERIES"?"Série":v.type==="NOVELAS"?"Novela":v.type==="DESENHOS"?"Desenho":v.type==="ANIMES"?"Anime":"Filme";
+      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+typeLabel+'</p></div></article>';
+    };
+    $("featuredMovies").innerHTML=movies.map(card).join("");
+    $("featuredSeries").innerHTML=series.map(card).join("");
+    $("featuredMoviesRow").classList.toggle("hidden",movies.length===0);
+    $("featuredSeriesRow").classList.toggle("hidden",series.length===0);
+    $("featuredMoviesCount").textContent=movies.length+"/10";
+    $("featuredSeriesCount").textContent=series.length+"/10";
+    section.classList.toggle("hidden",movies.length===0&&series.length===0);
   }
 
   function renderNavigation(pool,searching) {
@@ -126,7 +149,7 @@
     $("adminCount").textContent = String(localVideos.length);
     $("adminList").innerHTML = localVideos.length ? localVideos.map((video) =>
       '<div class="admin-item"><div><strong>' + escapeHtml(video.title) + '</strong><small>' +
-      escapeHtml(video.type+" · "+(video.collection||"Sem coleção")+" · "+(video.genre||"Sem gênero")) + '</small></div><div class="admin-item-actions">' +
+      escapeHtml(video.type+" · "+(video.collection||"Sem coleção")+" · "+(video.genre||"Sem gênero")+(video.featured?" · DESTAQUE":"")) + '</small></div><div class="admin-item-actions">' +
       '<button class="button button-outline" data-edit="' + escapeHtml(video.id) + '">Editar</button>' +
       '<button class="button button-outline" data-delete="' + escapeHtml(video.id) + '">Excluir</button></div></div>'
     ).join("") : '<p class="small-note">Nenhum vídeo adicionado neste navegador.</p>';
@@ -135,6 +158,7 @@
   function resetForm() {
     $("videoForm").reset();
     $("videoId").value = "";
+    $("videoFeatured").checked = false;
     $("saveVideo").textContent = "Salvar vídeo";
   }
 
@@ -152,6 +176,7 @@
     $("videoUrl").value = video.url || "";
     $("videoPoster").value = video.poster || "";
     $("videoDescription").value = video.description || "";
+    $("videoFeatured").checked = video.featured === true;
     $("saveVideo").textContent = "Atualizar vídeo";
     $("videoTitle").focus();
   }
@@ -784,7 +809,8 @@
           duration: String(v.duration || "").slice(0, 20),
           url: v.url,
           poster: String(v.poster || ""),
-          description: String(v.description || "").slice(0, 600)
+          description: String(v.description || "").slice(0, 600),
+          featured: v.featured === true
         })).map(normalizeVideo);
       localVideos = clean;
       saveLocalVideos();
@@ -880,9 +906,15 @@
       duration: $("videoDuration").value.trim(),
       url: $("videoUrl").value.trim(),
       poster: $("videoPoster").value.trim(),
-      description: $("videoDescription").value.trim()
+      description: $("videoDescription").value.trim(),
+      featured: $("videoFeatured").checked
     };
     if (!video.title || !video.url) return;
+    if(video.featured){
+      const featuredType=video.type==="FILMES"?"FILMES":"SERIES";
+      const currentCount=localVideos.filter(item=>item.id!==id&&item.featured&&(featuredType==="FILMES"?item.type==="FILMES":item.type!=="FILMES")).length;
+      if(currentCount>=10){showToast("Limite atingido: já existem 10 "+(featuredType==="FILMES"?"filmes":"séries")+" em destaque.");$("videoFeatured").checked=false;return;}
+    }
     const index = localVideos.findIndex((item) => item.id === id);
     if (index >= 0) localVideos[index] = video;
     else localVideos.push(video);
@@ -901,6 +933,16 @@
       saveLocalVideos();
       resetForm();
       showToast("Vídeo excluído.");
+    }
+  });
+
+  $("featuredHome").addEventListener("click",event=>{
+    const card=event.target.closest("[data-play]");
+    const arrow=event.target.closest("[data-rail]");
+    if(card){playVideo(card.dataset.play);return;}
+    if(arrow){
+      const track=$(arrow.dataset.rail);
+      track.scrollBy({left:Number(arrow.dataset.direction)*Math.max(track.clientWidth*0.85,300),behavior:"smooth"});
     }
   });
 
