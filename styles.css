@@ -131,3 +131,21 @@
 .collection-actions{padding:0;margin:0}
 .collection-actions button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:680px){.collection-manager{padding:0 13px 13px}.collection-list-toolbar{flex-direction:column}}
+
+
+/* Páginas de coleção com fanart e cartazes verticais */
+.collection-detail{margin:8px 0 34px}
+.collection-hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:clamp(270px,36vw,440px);overflow:hidden;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,#29364b,#111722)}
+.collection-hero-art,.collection-hero-placeholder{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.collection-hero-placeholder{background:radial-gradient(ellipse at 75% 25%,#56647a 0,transparent 42%),linear-gradient(135deg,#303e53,#111722 72%)}
+.collection-hero-shade{position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#080b12ed 0%,#080b12a8 48%,#080b1230 100%),linear-gradient(0deg,#080b12d9 0%,transparent 75%)}
+.collection-hero-copy{max-width:760px;padding:clamp(22px,5vw,54px);color:#fff}
+.collection-hero-copy h2{font-size:clamp(28px,5vw,52px);line-height:1.05;margin:9px 0 12px;text-shadow:0 2px 12px #0008}
+.collection-hero-copy p{max-width:650px;margin:0;color:#e0e5ee;font-size:clamp(12px,1.4vw,15px);line-height:1.65;text-shadow:0 1px 8px #000}
+.collection-film-count{display:inline-block;margin-top:15px;padding:7px 11px;border:1px solid #ffffff55;border-radius:20px;background:#080b1266;color:#fff;font-size:11px;font-weight:800}
+.collection-movie-grid{margin-top:24px}
+.collection-art-editor{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:9px;background:#ffffff04}
+.collection-art-editor input[type=file]{width:100%;font-size:11px;color:var(--muted)}
+.collection-art-editor input[type=url],.collection-art-editor textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:10px 11px;background:#10151e;color:var(--text);outline:none}
+.collection-fanart-preview{width:100%;max-height:190px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+@media(max-width:650px){.collection-hero{min-height:260px;border-radius:10px}.collection-hero-shade{background:linear-gradient(0deg,#080b12ed 0%,#080b1270 70%,#080b1230 100%)}.collection-hero-copy{padding:22px}.collection-hero-copy h2{font-size:29px}}
