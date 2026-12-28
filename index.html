@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
-  <link rel="stylesheet" href="./styles.css?v=20261227d">
+  <link rel="stylesheet" href="./styles.css?v=20261228a">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
@@ -30,12 +30,16 @@
 
     <section class="library-section">
       <div class="section-heading">
-        <div><p class="eyebrow">CATÁLOGO</p><h2>Biblioteca</h2></div>
-        <div class="catalog-tools">
-          <select id="categoryFilter" aria-label="Filtrar por categoria"><option value="">Todas as categorias</option></select>
-          <span class="result-count" id="resultCount">0 vídeos</span>
-        </div>
+        <div><p class="eyebrow">CATÁLOGO</p><h2 id="libraryTitle">Filmes</h2></div>
+        <span class="result-count" id="resultCount">0 vídeos</span>
       </div>
+      <nav id="mainNav" class="catalog-main-nav" aria-label="Tipo principal">
+        <button class="catalog-tab active" type="button" data-main="FILMES">FILMES</button>
+        <button class="catalog-tab" type="button" data-main="SERIES">SÉRIES</button>
+      </nav>
+      <nav id="subNav" class="catalog-sub-nav" aria-label="Categorias e tipos"></nav>
+      <nav id="detailNav" class="catalog-detail-nav" aria-label="Organização"></nav>
+      <nav id="valueNav" class="catalog-value-nav" aria-label="Itens da organização"></nav>
       <div id="videoGrid" class="video-grid"></div>
       <div id="emptyState" class="empty-state">
         <div class="empty-icon">▶</div>
@@ -55,9 +59,19 @@
       <input type="hidden" id="videoId">
       <label>Título<input id="videoTitle" required maxlength="120" placeholder="Nome do vídeo"></label>
       <div class="form-row">
-        <label>Categoria<input id="videoCategory" maxlength="50" placeholder="Filmes, documentários..."></label>
+        <label>Categoria principal
+          <select id="videoType" required>
+            <option value="FILMES">FILMES</option><option value="SERIES">SÉRIES</option>
+            <option value="NOVELAS">NOVELAS</option><option value="DESENHOS">DESENHOS</option><option value="ANIMES">ANIMES</option>
+          </select>
+        </label>
         <label>Duração (opcional)<input id="videoDuration" maxlength="20" placeholder="1h 35min"></label>
       </div>
+      <div class="form-row">
+        <label>Coleção<input id="videoCollection" maxlength="100" placeholder="Saga, franquia ou coleção"></label>
+        <label>Gênero<input id="videoCategory" maxlength="50" placeholder="Ação, aventura, drama..."></label>
+      </div>
+      <label>Letra do índice alfabético<input id="videoLetter" maxlength="1" pattern="[A-Za-zÀ-ÿ]" placeholder="Gerada automaticamente pelo título"></label>
       <label>Endereço do vídeo<input id="videoUrl" type="url" required placeholder="Cole o link do Google Drive ou URL do vídeo"></label>
       <label>Endereço da capa (opcional)<input id="videoPoster" type="url" placeholder="https://..."></label>
       <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
@@ -82,6 +96,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261227d" defer></script>
+  <script src="./app.js?v=20261228a" defer></script>
 </body>
 </html>
