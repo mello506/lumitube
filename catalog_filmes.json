@@ -1,6 +1,117 @@
 {
-  "version": 2,
-  "category": "FILMES",
-  "updated_at": "2026-12-28T19:06:30.720Z",
-  "videos": []
+    "version": 2,
+    "category": "FILMES",
+    "updated_at": "2026-12-28T16:23:58-03:00",
+    "videos": [
+        {
+            "id": "FLM-000000001",
+            "title": "9 - A Salvação",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/9%20-%20A%20Salva%C3%A7%C3%A3o.2009.FHD.DUB.mp4",
+            "poster": "https://image.tmdb.org/t/p/original/6fe0PbMkDSaGEM6kj5RM5ToMuAL.jpg",
+            "genre": "Animação, Ficção, Suspense",
+            "featured": false,
+            "_arquivo": "/9 - A Salvação.2009.FHD.DUB.mp4",
+            "year": 2009
+        },
+        {
+            "id": "FLM-000000002",
+            "title": "10.000 A.C.",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/10.000%20A.C..2008.FHD.DUAL.LEG.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/5U2mRLyzlWnYYh6grBTSocWPTeu.jpg",
+            "genre": "Aventura, Ação, Fantasia",
+            "featured": false,
+            "_arquivo": "/10.000 A.C..2008.FHD.DUAL.LEG.mkv",
+            "year": 2008
+        },
+        {
+            "id": "FLM-000000003",
+            "title": "13: O Pavilhão da Morte",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/13%20O%20Pavilh%C3%A3o%20da%20Morte.2021.FHD.DUAL.LEG.LS.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/nDuz1NzV5NxoASF8Y7XezTqPSUG.jpg",
+            "genre": "Ação",
+            "featured": false,
+            "_arquivo": "/13 O Pavilhão da Morte.2021.FHD.DUAL.LEG.LS.mkv",
+            "year": 2021
+        },
+        {
+            "id": "FLM-000000004",
+            "title": "100 Rifles",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/100%20Rifles.1969.FHD.DUAL.LEG.LS.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/evEDHu9JgBBfH7t0W1Y2pUcSd2s.jpg",
+            "genre": "Aventura, Faroeste, Guerra",
+            "featured": false,
+            "_arquivo": "/100 Rifles.1969.FHD.DUAL.LEG.LS.mkv",
+            "year": 1969
+        },
+        {
+            "id": "FLM-000000005",
+            "title": "101 Dálmatas",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/101%20D%C3%A1lmatas.1996.FHD.DUAL.LEG.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/aq0MURghFbEKgHYGWyurtuwGzdx.jpg",
+            "genre": "Família, Comédia",
+            "featured": false,
+            "_arquivo": "/101 Dálmatas.1996.FHD.DUAL.LEG.mkv",
+            "year": 1996
+        },
+        {
+            "id": "FLM-000000006",
+            "title": "102 Dálmatas",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/102%20D%C3%A1lmatas.2000.FHD.DUAL.LEG.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/yOiw3ssvgWkc9Kp1v4onuIIuE0a.jpg",
+            "genre": "Família, Comédia",
+            "featured": false,
+            "_arquivo": "/102 Dálmatas.2000.FHD.DUAL.LEG.mkv",
+            "year": 2000
+        },
+        {
+            "id": "FLM-000000007",
+            "title": "1408",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/1408.2007.HD.DUB.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/nBwGQFymu3EhnBnhNSN1GX7zsZL.jpg",
+            "genre": "Fantasia, Terror, Mistério",
+            "featured": false,
+            "_arquivo": "/1408.2007.HD.DUB.mkv",
+            "year": 2007
+        },
+        {
+            "id": "FLM-000000008",
+            "title": "1492 - A Conquista do Paraíso",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/1492%20-%20A%20Conquista%20do%20Para%C3%ADso.1992.FHD.DUAL.LEG.LS.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/vLQMpD6eAvs0DOGZdgpTYHTP4Mu.jpg",
+            "genre": "Ação, Aventura, Épicos",
+            "featured": false,
+            "_arquivo": "/1492 - A Conquista do Paraíso.1992.FHD.DUAL.LEG.LS.mkv",
+            "year": 1992
+        },
+        {
+            "id": "FLM-000000009",
+            "title": "1984",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/1984.1984.FHD.DUB.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/wjGJaegH7ypyzyXhTaAQgObsREG.jpg",
+            "genre": "Drama, Ficção, Suspense",
+            "featured": false,
+            "_arquivo": "/1984.1984.FHD.DUB.mkv",
+            "year": 1984
+        },
+        {
+            "id": "FLM-000000010",
+            "title": "2012",
+            "type": "FILMES",
+            "url": "https://lumitube-resolver.netlify.app/0:/2012.2009.FHD.DUAL.LEG.LS.mkv",
+            "poster": "https://image.tmdb.org/t/p/original/6ZwQWTKeLfmGyaCxKWEqEM7Ewtq.jpg",
+            "genre": "Ação, Aventura, Ficção",
+            "featured": false,
+            "_arquivo": "/2012.2009.FHD.DUAL.LEG.LS.mkv",
+            "year": 2009
+        }
+    ]
 }
