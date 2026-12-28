@@ -113,7 +113,7 @@
     const poster = video.poster
       ? '<img src="' + escapeHtml(video.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
       : '<span class="poster-fallback">▶</span>';
-    return '<article class="video-card" data-play="' + escapeHtml(video.id) + '"><div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>' + escapeHtml(displayVideoTitle(video)) + '</h3><p>' + escapeHtml(video.genre || "Filme") + '</p></div></article>';
+    return '<article class="video-card" data-play="' + escapeHtml(video.id) + '"><div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>' + escapeHtml(displayVideoTitle(video)) + '</h3></div></article>';
   }
 
   function renderCollectionDetail(videos, name) {
@@ -126,7 +126,7 @@
       : '<p>Explore os filmes desta coleção.</p>';
     const back = '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-close-collection>← Voltar ao LUMITUBE</button></div>';
     const cards = videos.map(collectionMovieCard).join("");
-    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2><span>' + videos.length + (videos.length === 1 ? ' título' : ' títulos') + '</span></div><div class="collection-movie-grid">' + cards + '</div></section>';
+    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2></div><div class="collection-movie-grid">' + cards + '</div></section>';
   }
 
   function openCollectionTab(name) {
