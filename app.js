@@ -6,7 +6,7 @@
   const DRAFT_SYNC_KEY = "lumitube_catalog_initial_sync_v2";
   const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
   const GITHUB_REPO = "mello506/lumitube";
-  const CATALOG_FILES = { FILMES:"catalog.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
+  const CATALOG_FILES = { FILMES:"catalog_filmes.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
   const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
   const published = [];
