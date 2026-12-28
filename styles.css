@@ -198,3 +198,33 @@ body.collection-standalone #collectionDetail{display:block!important;margin:0 0 
  .collection-posters-heading h2{font-size:15px}
  .collection-movie-grid{grid-auto-columns:clamp(112px,36vw,150px);gap:11px}
 }
+
+
+/* Coleção em apresentação cinematográfica de tela inteira */
+body.collection-standalone{overflow-x:hidden}
+body.collection-standalone .page{width:100%;max-width:none;padding:0;margin:0}
+body.collection-standalone .library-section{width:100%;max-width:none;padding:0;margin:0}
+body.collection-standalone #collectionDetail{display:block!important;width:100%;margin:0;padding:0}
+body.collection-standalone .collection-page-toolbar{position:absolute;z-index:20;top:18px;left:clamp(16px,3vw,48px);margin:0}
+body.collection-standalone .collection-page-toolbar .button{background:#080b12a8;border-color:#ffffff55;backdrop-filter:blur(8px)}
+body.collection-standalone .collection-hero{width:100%;height:clamp(590px,82vh,980px);min-height:590px;max-height:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;overflow:hidden;background:#080b12}
+body.collection-standalone .collection-hero-art,
+body.collection-standalone .collection-hero-placeholder{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center}
+body.collection-standalone .collection-hero-shade{background:linear-gradient(90deg,#05070de8 0%,#05070d99 35%,#05070d12 78%),linear-gradient(0deg,#05070df2 0%,#05070d55 30%,transparent 70%)}
+body.collection-standalone .collection-hero-copy{max-width:850px;padding:clamp(30px,6vw,100px);padding-bottom:clamp(70px,11vh,130px)}
+body.collection-standalone .collection-hero-copy h2{font-size:clamp(38px,6vw,76px)}
+body.collection-standalone .collection-posters-section{position:relative;z-index:3;width:100%;margin:-100px 0 0;padding:0 clamp(18px,4vw,64px) 38px;background:linear-gradient(0deg,var(--bg) 0%,#10131bf2 80%,transparent 100%)}
+body.collection-standalone .collection-posters-heading{max-width:1500px;margin:0 auto 14px}
+body.collection-standalone .collection-movie-grid{max-width:1500px;margin:0 auto;grid-auto-columns:clamp(145px,13vw,205px);gap:18px;padding:0 0 18px;overflow-x:auto}
+body.collection-standalone .collection-movie-grid .poster{aspect-ratio:2/3;border-radius:9px;overflow:hidden}
+body.collection-standalone .collection-movie-grid .video-card{background:transparent}
+body.collection-standalone .collection-movie-grid .video-meta{padding:9px 2px}
+@media(max-width:650px){
+ body.collection-standalone .collection-page-toolbar{top:12px;left:12px}
+ body.collection-standalone .collection-hero{height:76vh;min-height:560px}
+ body.collection-standalone .collection-hero-art{object-position:center center}
+ body.collection-standalone .collection-hero-copy{padding:22px;padding-bottom:105px}
+ body.collection-standalone .collection-hero-copy h2{font-size:36px}
+ body.collection-standalone .collection-posters-section{margin-top:-78px;padding:0 13px 28px}
+ body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,38vw,165px);gap:12px}
+}
