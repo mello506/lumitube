@@ -15,6 +15,8 @@
   const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
   const published = [];
+  let publishedSeries = [];
+  let activeSeasonNumber = 1;
   let localVideos = (IS_ADMIN || IS_COLLECTION_TAB) ? loadDraftVideos() : [];
   let activeMain = IS_COLLECTION_TAB && COLLECTION_TAB_TYPE !== "FILMES" ? "SERIES" : "FILMES", activeSeriesType = CONTENT_TYPES.includes(COLLECTION_TAB_TYPE) && COLLECTION_TAB_TYPE !== "FILMES" ? COLLECTION_TAB_TYPE : "SERIES", activeMode = IS_COLLECTION_TAB ? "collection" : "", activeValue = COLLECTION_TAB_NAME, activeView = IS_COLLECTION_TAB ? "results" : "home";
   let toastTimer;
@@ -129,6 +131,24 @@
     return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2></div><div class="collection-movie-grid">' + cards + '</div></section>';
   }
 
+  function renderSeriesDetail(series) {
+    const seasons=Array.isArray(series.seasons)?series.seasons:[];
+    if(!seasons.some(season=>Number(season.number)===activeSeasonNumber)) activeSeasonNumber=seasons.length?Number(seasons[0].number):1;
+    const season=seasons.find(item=>Number(item.number)===activeSeasonNumber)||seasons[0];
+    const art=series.fanart
+      ? '<img class="collection-hero-art" src="'+escapeHtml(series.fanart)+'" alt="" onerror="this.remove()">'
+      : '<div class="collection-hero-placeholder"></div>';
+    const description=series.description?'<p>'+escapeHtml(series.description)+'</p>':'<p>Explore as temporadas e os episódios desta série.</p>';
+    const episodeCount=seasons.reduce((n,item)=>n+(item.episodes||[]).length,0);
+    const seasonOptions=seasons.map(item=>'<option value="'+Number(item.number)+'" '+(Number(item.number)===Number(season?.number)?'selected':'')+'>Temporada T'+String(item.number).padStart(2,"0")+'</option>').join("");
+    const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
+    const cards=episodes.map(episode=>'<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><span class="series-episode-number">E'+String(episode.number).padStart(2,"0")+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>').join("");
+    return '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-back-series>← Voltar às séries</button></div>'+
+      '<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">SÉRIE</span><h2>'+escapeHtml(series.title)+'</h2>'+description+'<span class="collection-film-count">'+episodeCount+(episodeCount===1?' episódio':' episódios')+'</span></div></section>'+
+      '<section class="collection-posters-section series-episodes-section"><div class="series-season-picker"><h2>Temporadas e episódios</h2><select id="publicSeriesSeason" aria-label="Selecionar temporada" '+(seasons.length?'':'disabled')+'>'+ (seasonOptions||'<option>Sem temporadas</option>')+'</select></div>'+
+      '<div class="series-public-episodes">'+(cards||'<p class="selection-empty">Esta temporada ainda não possui episódios cadastrados.</p>')+'</div></section>';
+  }
+
   function openCollectionTab(name) {
     const url = new URL(window.location.href);
     url.searchParams.delete("modo");
@@ -147,34 +167,49 @@
     if (IS_COLLECTION_TAB) document.body.classList.add("collection-standalone");
     const query = IS_COLLECTION_TAB ? "" : $("searchInput").value.trim().toLocaleLowerCase("pt-BR");
     const type=currentType();
-    const pool=allVideos().map(normalizeVideo).filter(v=>v.type===type);
+    const seriesMode=activeMain==="SERIES" && activeSeriesType==="SERIES";
+    const pool=seriesMode
+      ? publishedSeries.map(item=>normalizeVideo({id:item.id,title:item.title,year:item.year,poster:item.poster,genre:item.genres,description:item.description,type:"SERIES"}))
+      : allVideos().map(normalizeVideo).filter(v=>v.type===type);
     const searching=Boolean(query);
     let videos=[];
     if(searching) {
       videos=pool.filter(v=>[v.title,v.year,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
-    } else if(activeView==="results" && activeValue) {
+    } else if(activeView==="results" && activeValue && activeMode!=="series") {
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
-    const showResults=searching||activeView==="results";
+    const selectedSeries=seriesMode && activeMode==="series" && activeView==="results"
+      ? publishedSeries.find(item=>String(item.id)===String(activeValue)) : null;
+    const showResults=searching || (activeView==="results" && !selectedSeries);
     const showCollectionDetail=!searching && activeMode==="collection" && activeView==="results";
+    const showSeriesDetail=Boolean(selectedSeries) && !searching;
     renderFeaturedHome(!searching && activeView==="home");
-    $("videoGrid").innerHTML=videos.map(v=>{
-      const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
-      const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
-      return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
-    }).join("");
-    $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0||showCollectionDetail);
-    $("collectionDetail").innerHTML=showCollectionDetail?renderCollectionDetail(videos,activeValue):"";
-    $("collectionDetail").classList.toggle("hidden",!showCollectionDetail);
-    $("selectionView").classList.toggle("hidden",showResults || activeView==="home");
+    $("videoGrid").innerHTML=seriesMode
+      ? videos.map(v=>{
+          const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
+          const count=(publishedSeries.find(item=>item.id===v.id)?.seasons||[]).reduce((n,season)=>n+(season.episodes||[]).length,0);
+          return '<article class="video-card series-catalog-card" data-open-series="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>›</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml((v.genre||"Série")+(v.year?" · "+v.year:"")+" · "+count+" episódio(s)")+'</p></div></article>';
+        }).join("")
+      : videos.map(v=>{
+          const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
+          const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
+          return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
+        }).join("");
+    $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0||showCollectionDetail||showSeriesDetail);
+    $("collectionDetail").innerHTML=showSeriesDetail?renderSeriesDetail(selectedSeries):showCollectionDetail?renderCollectionDetail(videos,activeValue):"";
+    $("collectionDetail").classList.toggle("hidden",!showCollectionDetail&&!showSeriesDetail);
+    $("selectionView").classList.toggle("hidden",showResults || showSeriesDetail || activeView==="home");
     $("resultsToolbar").classList.toggle("hidden",!showResults);
     $("emptyState").classList.toggle("hidden",!showResults||videos.length>0);
-    $("resultCount").textContent=showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
-    $("emptyState").querySelector("h3").textContent=allVideos().length?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
-    $("emptyState").querySelector("p").textContent=allVideos().length?"Não há resultados para esta seleção.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
+    $("resultCount").textContent=showSeriesDetail
+      ? (selectedSeries.seasons||[]).reduce((n,season)=>n+(season.episodes||[]).length,0)+" episódios"
+      : showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
+    const hasCatalog=seriesMode?publishedSeries.length>0:allVideos().length>0;
+    $("emptyState").querySelector("h3").textContent=hasCatalog?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
+    $("emptyState").querySelector("p").textContent=hasCatalog?"Não há resultados para esta seleção.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
     $("emptyAdd").classList.toggle("hidden",!IS_ADMIN||!showResults||videos.length>0);
     $("libraryTitle").textContent=searching?"Resultados da busca":(activeMain==="FILMES"?"Filmes":({SERIES:"Séries",NOVELAS:"Novelas",DESENHOS:"Desenhos",ANIMES:"Animes"}[activeSeriesType]));
-    $("selectionLabel").textContent=searching?"Busca: "+$("searchInput").value.trim():(activeMode==="letter"?"Letra ":activeMode==="genre"?"Gênero: ":"Coleção: ")+activeValue;
+    $("selectionLabel").textContent=searching?"Busca: "+$("searchInput").value.trim():(showSeriesDetail?"Série: "+selectedSeries.title:(activeMode==="letter"?"Letra ":activeMode==="genre"?"Gênero: ":"Coleção: ")+activeValue);
     $("backToSelection").textContent=searching?"← Voltar ao catálogo":(showCollectionDetail?"← Voltar às coleções":"← Voltar às opções");
     renderNavigation(pool,searching);
   }
@@ -855,7 +890,28 @@
   }
 
   async function playVideo(id) {
-    const video = allVideos().find((item) => item.id === id);
+    let video = allVideos().find((item) => item.id === id);
+    if (!video) {
+      for (const series of publishedSeries) {
+        for (const season of (series.seasons || [])) {
+          const episode = (season.episodes || []).find(item => String(item.id) === String(id));
+          if (episode) {
+            video = {
+              id:episode.id,
+              title:episode.title || (series.title + " · Episódio " + episode.number),
+              type:"SERIES",
+              url:episode.url,
+              poster:series.poster || "",
+              description:series.description || "",
+              duration:episode.duration || "",
+              year:series.year || ""
+            };
+            break;
+          }
+        }
+        if (video) break;
+      }
+    }
     if (!video) return;
 
     const requestId = ++playerRequestId;
@@ -1122,6 +1178,10 @@
       const data=await response.json();if(!data||!Array.isArray(data.videos))throw Error("Formato inválido em "+path);
       return data.videos.map(v=>normalizeVideo({...v,type}));
     });
+    const seriesTask=fetch("https://raw.githubusercontent.com/"+GITHUB_REPO+"/main/catalog_series.json?v="+Date.now(),{cache:"no-store"})
+      .then(response=>{if(!response.ok)throw Error("catalog_series.json não encontrado");return response.json();})
+      .then(data=>{publishedSeries=Array.isArray(data.series)?data.series:[];})
+      .catch(error=>{publishedSeries=[];console.warn("LUMITUBE: falha ao carregar catálogo de séries.",error);});
     const collectionTask=fetch("./catalog_collections.json?v="+Date.now(),{cache:"no-store"})
       .then(r=>{if(!r.ok)throw Error("catalog_collections.json não encontrado");return r.json();})
       .then(data=>{
@@ -1158,7 +1218,7 @@
       renderCollectionManager();
     }
     const failed=results.filter(r=>r.status==="rejected");if(failed.length)console.warn("LUMITUBE: catálogos não carregados.",failed);
-    await Promise.all([mapTask,collectionTask]);
+    await Promise.all([mapTask,collectionTask,seriesTask]);
   }
 
   $("videoForm").addEventListener("submit", (event) => {
@@ -1259,7 +1319,17 @@
     if(card)playVideo(card.dataset.play);
   });
 
+  $("collectionDetail").addEventListener("change",event=>{
+    if(event.target.id==="publicSeriesSeason"){
+      activeSeasonNumber=Number(event.target.value)||1;
+      render();
+    }
+  });
   $("collectionDetail").addEventListener("click", event => {
+    const episode=event.target.closest("[data-series-episode]");
+    if(episode){playVideo(episode.dataset.seriesEpisode);return;}
+    const backSeries=event.target.closest("[data-back-series]");
+    if(backSeries){activeMode="";activeValue="";activeView="home";render();return;}
     const close = event.target.closest("[data-close-collection]");
     if (close) { closeCollectionTab(); return; }
     const card = event.target.closest("[data-play]");
@@ -1267,6 +1337,15 @@
   });
 
   $("videoGrid").addEventListener("click", (event) => {
+    const seriesCard=event.target.closest("[data-open-series]");
+    if(seriesCard){
+      activeMode="series";
+      activeValue=seriesCard.dataset.openSeries;
+      activeSeasonNumber=1;
+      activeView="results";
+      render();
+      return;
+    }
     const card = event.target.closest("[data-play]");
     if (card) playVideo(card.dataset.play);
   });
