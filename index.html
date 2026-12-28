@@ -37,10 +37,14 @@
         <button class="catalog-tab active" type="button" data-main="FILMES">FILMES</button>
         <button class="catalog-tab" type="button" data-main="SERIES">SÉRIES</button>
       </nav>
-      <nav id="subNav" class="catalog-sub-nav" aria-label="Categorias e tipos"></nav>
-      <nav id="detailNav" class="catalog-detail-nav" aria-label="Organização"></nav>
-      <nav id="valueNav" class="catalog-value-nav" aria-label="Itens da organização"></nav>
-      <div id="videoGrid" class="video-grid"></div>
+      <nav id="subNav" class="catalog-sub-nav hidden" aria-label="Tipos de séries"></nav>
+      <nav id="detailNav" class="catalog-detail-nav" aria-label="Filtros do catálogo"></nav>
+      <section id="selectionView" class="selection-view" aria-live="polite"></section>
+      <div id="resultsToolbar" class="results-toolbar hidden">
+        <button id="backToSelection" class="button button-outline" type="button">← Voltar às opções</button>
+        <span id="selectionLabel"></span>
+      </div>
+      <div id="videoGrid" class="video-grid hidden"></div>
       <div id="emptyState" class="empty-state">
         <div class="empty-icon">▶</div>
         <h3>Sua biblioteca está pronta</h3>
