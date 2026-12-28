@@ -6,10 +6,46 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
+  <script>
+    if (new URLSearchParams(window.location.search).get("modo") === "admin") {
+      document.documentElement.classList.add("admin-hub-mode");
+    }
+  </script>
+  <style>
+    .admin-hub-landing { display:none; }
+    html.admin-hub-mode body { min-height:100vh; background:#10131b; }
+    html.admin-hub-mode body > header,
+    html.admin-hub-mode body > main.page,
+    html.admin-hub-mode body > footer { display:none !important; }
+    html.admin-hub-mode .admin-hub-landing {
+      min-height:100vh; display:flex; flex-direction:column; justify-content:center;
+      align-items:center; padding:28px; box-sizing:border-box; color:#f5f7fb;
+    }
+    .admin-hub-panel { width:min(560px,100%); padding:34px; border:1px solid #ffffff22;
+      border-radius:20px; background:#171d29; box-sizing:border-box; text-align:center; }
+    .admin-hub-panel .eyebrow { color:#9daec8; letter-spacing:.14em; font-size:12px; }
+    .admin-hub-panel h1 { margin:10px 0; font-size:clamp(26px,5vw,38px); }
+    .admin-hub-panel p { color:#aeb9cb; margin:0 0 26px; }
+    .admin-hub-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .admin-hub-actions > * { min-height:76px; display:flex; align-items:center; justify-content:center;
+      font-size:18px; text-decoration:none; cursor:pointer; }
+    @media(max-width:420px){.admin-hub-actions{grid-template-columns:1fr;}}
+  </style>
   <link rel="stylesheet" href="./styles.css?v=20261228v8">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
+  <main class="admin-hub-landing" id="adminHubLanding">
+    <section class="admin-hub-panel">
+      <p class="eyebrow">LUMITUBE · CONTROLE</p>
+      <h1>Administração</h1>
+      <p>Escolha qual catálogo deseja administrar.</p>
+      <div class="admin-hub-actions">
+        <button class="button button-primary" id="openAdminFilms" type="button">ADM FLM</button>
+        <a class="button button-outline" href="./admin-series.html">ADM SRS</a>
+      </div>
+    </section>
+  </main>
   <header class="topbar">
     <a class="brand" href="./" aria-label="LUMITUBE início"><span class="brand-mark">L</span><span>LUMI<span class="brand-light">TUBE</span></span></a>
     <div class="top-actions">
@@ -67,14 +103,7 @@
 
   <footer class="footer"><span>LUMITUBE</span><span>Catálogo pessoal de vídeos</span></footer>
 
-  <dialog id="adminChoiceDialog" class="dialog" style="width:min(560px,calc(100% - 28px));padding:28px;border:1px solid #ffffff22;border-radius:20px;background:#171d29;color:#f5f7fb;">
-    <div class="dialog-header"><div><p class="eyebrow">LUMITUBE · CONTROLE</p><h2>Escolha a administração</h2></div><button class="icon-button" id="adminChoiceClose" aria-label="Fechar" type="button">×</button></div>
-    <p class="small-note" style="margin:8px 0 22px;">Selecione o catálogo que deseja administrar.</p>
-    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;">
-      <button class="button button-primary" id="openAdminFilms" type="button" style="min-height:76px;font-size:18px;">ADM FLM</button>
-      <a class="button button-outline" href="./admin-series.html" style="min-height:76px;display:flex;align-items:center;justify-content:center;font-size:18px;">ADM SRS</a>
-    </div>
-  </dialog>
+
   <dialog id="adminDialog" class="dialog admin-dialog">
     <div class="dialog-header"><div><p class="eyebrow">LUMITUBE · CONTROLE</p><h2>Painel administrativo</h2></div><button class="icon-button" id="adminClose" aria-label="Fechar" type="button">×</button></div>
     <p class="notice admin-notice">O ADM trabalha por pesquisa e páginas de resultados. O acervo completo permanece nos catálogos; não é carregado inteiro na tela.</p>
@@ -163,6 +192,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261228v" defer></script>
+  <script src="./app.js?v=20261228w" defer></script>
 </body>
 </html>
