@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
-  <link rel="stylesheet" href="./styles.css?v=20261228h">
+  <link rel="stylesheet" href="./styles.css?v=20261228i">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
@@ -54,6 +54,7 @@
         <button id="backToSelection" class="button button-outline" type="button">← Voltar às opções</button>
         <span id="selectionLabel"></span>
       </div>
+      <div id="collectionDetail" class="collection-detail hidden"></div>
       <div id="videoGrid" class="video-grid hidden"></div>
       <div id="emptyState" class="empty-state">
         <div class="empty-icon">▶</div>
@@ -88,6 +89,20 @@
           <datalist id="collectionNames"></datalist>
         </label>
         <p class="small-note">Digite um nome novo ou escolha uma coleção existente. Marque os conteúdos que farão parte dela. Um conteúdo pode pertencer a uma coleção por vez.</p>
+        <label class="collection-name-label">Descrição da coleção
+          <textarea id="collectionDescription" rows="3" maxlength="800" placeholder="Apresente esta coleção..."></textarea>
+        </label>
+        <div class="collection-art-editor">
+          <label class="collection-name-label">Fanart exclusiva (PNG, JPG ou WEBP · até 8 MB)
+            <input id="collectionFanartFile" type="file" accept="image/png,image/jpeg,image/webp">
+          </label>
+          <button class="button button-outline" id="uploadCollectionFanart" type="button">Enviar fanart ao GitHub</button>
+          <label class="collection-name-label">Endereço da fanart
+            <input id="collectionFanartUrl" type="url" placeholder="./assets/fanarts/nome-da-colecao.jpg">
+          </label>
+          <img id="collectionFanartPreview" class="collection-fanart-preview hidden" alt="Prévia da fanart da coleção">
+          <p class="small-note">As imagens enviadas ficam em assets/fanarts/ no repositório do LUMITUBE. Informe o token GitHub na seção Publicar biblioteca antes de enviar.</p>
+        </div>
         <input id="collectionSearch" class="collection-search" type="search" placeholder="Filtrar conteúdos por título, ID ou categoria..." autocomplete="off">
         <div class="collection-list-toolbar"><span id="collectionSelectedCount">0 selecionado(s)</span><span>Selecione os conteúdos</span></div>
         <div id="collectionFilmList" class="collection-film-list"><p class="small-note">Carregando conteúdos...</p></div>
@@ -141,6 +156,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261228j" defer></script>
+  <script src="./app.js?v=20261228k" defer></script>
 </body>
 </html>
