@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>LUMITUBE · Administração de séries</title>
+  <link rel="stylesheet" href="./styles.css?v=20261228v7">
+  <link rel="stylesheet" href="./series-admin.css?v=20261228a1">
+</head>
+<body class="series-admin-page">
+  <main class="series-admin-shell">
+    <header class="series-admin-header">
+      <div>
+        <p class="eyebrow">LUMITUBE · CONTROLE SEPARADO</p>
+        <h1>Administração de séries</h1>
+        <p>Cadastro manual de séries, temporadas e episódios.</p>
+      </div>
+      <a class="button button-outline" href="./?modo=admin">← Administração de filmes</a>
+    </header>
+
+    <section class="series-admin-summary">
+      <article><span>SÉRIES CADASTRADAS</span><strong id="seriesTotal">0</strong></article>
+      <article><span>TEMPORADAS</span><strong id="seasonTotal">0</strong></article>
+      <article><span>EPISÓDIOS</span><strong id="episodeTotal">0</strong></article>
+    </section>
+
+    <section class="series-admin-panel">
+      <div class="series-panel-heading">
+        <div><p class="eyebrow">CADASTRO MANUAL</p><h2 id="seriesFormHeading">Nova série</h2></div>
+        <span id="seriesFormId" class="series-id-label">Novo ID automático</span>
+      </div>
+      <form id="seriesForm" class="series-form">
+        <input id="seriesId" type="hidden">
+        <label>Título da série<input id="seriesTitle" required maxlength="140" placeholder="Nome da série"></label>
+        <div class="series-form-row">
+          <label>Ano<input id="seriesYear" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="2026"></label>
+          <label>Gêneros<input id="seriesGenres" maxlength="160" placeholder="Drama, ação, ficção..."></label>
+        </div>
+        <label>URL da capa vertical<input id="seriesPoster" type="url" placeholder="https://..."></label>
+        <label>URL da fanart horizontal<input id="seriesFanart" type="url" placeholder="https://..."></label>
+        <label>Descrição<textarea id="seriesDescription" rows="3" maxlength="1000" placeholder="Descrição da série"></textarea></label>
+        <div class="series-form-actions">
+          <button class="button button-primary" type="submit" id="saveSeries">Salvar série no rascunho</button>
+          <button class="button button-outline" type="button" id="newSeries">Limpar / Nova série</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="series-admin-panel">
+      <div class="series-panel-heading">
+        <div><p class="eyebrow">ACERVO DE SÉRIES</p><h2>Séries cadastradas</h2></div>
+        <input id="seriesSearch" class="series-search" type="search" placeholder="Pesquisar série..." autocomplete="off">
+      </div>
+      <div id="seriesList" class="series-list"><p class="small-note">Carregando catálogo...</p></div>
+    </section>
+
+    <section class="series-admin-panel series-publish-panel">
+      <div class="series-panel-heading">
+        <div><p class="eyebrow">PUBLICAÇÃO MANUAL</p><h2>Publicar catálogo de séries</h2></div>
+        <span class="series-manual-label">MANUAL</span>
+      </div>
+      <label>Token GitHub do administrador<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
+      <button class="button button-primary" id="publishSeries" type="button">Publicar séries no GitHub</button>
+      <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando publicação manual.</p>
+      <p class="small-note">A publicação é feita somente quando este botão for acionado. A adição em lote não faz parte desta primeira versão.</p>
+    </section>
+    <p id="seriesAdminStatus" class="series-admin-status" role="status" aria-live="polite"></p>
+  </main>
+  <script src="./series-admin.js?v=20261228a1" defer></script>
+</body>
+</html>
