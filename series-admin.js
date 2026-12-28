@@ -60,6 +60,7 @@
       fanart:String(item.fanart || ""),
       genres:String(item.genres || ""),
       description:String(item.description || ""),
+      collection:String(item.collection || ""),
       seasons:Array.isArray(item.seasons) ? item.seasons.map(season => ({
         id:String(season.id || ""),
         number:Number(season.number) || 1,
@@ -74,8 +75,13 @@
     };
   }
 
+  async function loadCollectionOptions(){
+    const select=$("seriesCollection");
+    try{const response=await fetch("./catalog_collections.json?v="+Date.now(),{cache:"no-store"});if(!response.ok)throw Error("Coleções indisponíveis");const data=await response.json();const names=(Array.isArray(data.collections)?data.collections:[]).map(item=>String(item.name||"").trim()).filter(Boolean);const current=select.value;select.innerHTML='<option value="">Sem coleção</option>'+[...new Set(names)].sort((x,y)=>x.localeCompare(y,"pt-BR")).map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");if(current)select.value=current;}catch(error){console.warn("Falha ao carregar coleções.",error);}
+  }
   async function loadCatalog() {
     setStatus("Carregando catálogo publicado...");
+    await loadCollectionOptions();
     try {
       const response = await fetch("https://raw.githubusercontent.com/" + REPO + "/main/" + CATALOG_PATH + "?v=" + Date.now(), {cache:"no-store"});
       if (!response.ok) throw new Error("Não foi possível ler " + CATALOG_PATH + " (" + response.status + ").");
@@ -116,6 +122,7 @@
     $("seriesPoster").value = item.poster;
     $("seriesFanart").value = item.fanart;
     $("seriesDescription").value = item.description;
+    $("seriesCollection").value = item.collection || "";
     $("seriesFormHeading").textContent = "Editar série";
     $("seriesFormId").textContent = item.id;
     $("saveSeries").textContent = "Atualizar série no rascunho";
@@ -178,6 +185,7 @@
       poster:$("seriesPoster").value.trim(),
       fanart:$("seriesFanart").value.trim(),
       description:$("seriesDescription").value.trim(),
+      collection:$("seriesCollection").value.trim(),
       seasons:existingId ? (seriesItems.find(series => series.id === existingId)?.seasons || []) : []
     });
     if (!item.title) return;
