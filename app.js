@@ -4,6 +4,7 @@
   const STORAGE_KEY = "lumitube_local_videos_v1";
   const DRAFT_STORAGE_KEY = "lumitube_shared_catalog_draft_v1";
   const DRAFT_SYNC_KEY = "lumitube_catalog_initial_sync_v2";
+  const COLLECTION_META_KEY = "lumitube_collection_metadata_v1";
   const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
   const GITHUB_REPO = "mello506/lumitube";
   const CATALOG_FILES = { FILMES:"catalog_filmes.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
@@ -13,6 +14,7 @@
   let localVideos = IS_ADMIN ? loadDraftVideos() : [];
   let activeMain = "FILMES", activeSeriesType = "SERIES", activeMode = "", activeValue = "", activeView = "home";
   let toastTimer;
+  let collectionMetadata = {};
 
   function normalizeVideo(video) {
     const item = { ...video };
@@ -70,6 +72,28 @@
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
   }
 
+  function collectionMetaFor(name) {
+    return collectionMetadata[String(name || "").trim()] || { description: "", fanart: "" };
+  }
+
+  function collectionMovieCard(video) {
+    const poster = video.poster
+      ? '<img src="' + escapeHtml(video.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
+      : '<span class="poster-fallback">▶</span>';
+    return '<article class="video-card" data-play="' + escapeHtml(video.id) + '"><div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>' + escapeHtml(displayVideoTitle(video)) + '</h3><p>' + escapeHtml(video.genre || "Filme") + '</p></div></article>';
+  }
+
+  function renderCollectionDetail(videos, name) {
+    const meta = collectionMetaFor(name);
+    const art = meta.fanart
+      ? '<img class="collection-hero-art" src="' + escapeHtml(meta.fanart) + '" alt="" onerror="this.style.display=\'none\'">'
+      : '<div class="collection-hero-placeholder"></div>';
+    const description = meta.description
+      ? '<p>' + escapeHtml(meta.description) + '</p>'
+      : '<p>Explore os filmes desta coleção.</p>';
+    return '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><div class="video-grid collection-movie-grid">' + videos.map(collectionMovieCard).join("") + '</div>';
+  }
+
   function render() {
     const query=$("searchInput").value.trim().toLocaleLowerCase("pt-BR");
     const type=currentType();
@@ -82,13 +106,16 @@
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
     const showResults=searching||activeView==="results";
+    const showCollectionDetail=!searching && activeMode==="collection" && activeView==="results";
     renderFeaturedHome(!searching && activeView==="home");
     $("videoGrid").innerHTML=videos.map(v=>{
       const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
       const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
       return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
     }).join("");
-    $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0);
+    $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0||showCollectionDetail);
+    $("collectionDetail").innerHTML=showCollectionDetail?renderCollectionDetail(videos,activeValue):"";
+    $("collectionDetail").classList.toggle("hidden",!showCollectionDetail);
     $("selectionView").classList.toggle("hidden",showResults || activeView==="home");
     $("resultsToolbar").classList.toggle("hidden",!showResults);
     $("emptyState").classList.toggle("hidden",!showResults||videos.length>0);
@@ -98,7 +125,7 @@
     $("emptyAdd").classList.toggle("hidden",!IS_ADMIN||!showResults||videos.length>0);
     $("libraryTitle").textContent=searching?"Resultados da busca":(activeMain==="FILMES"?"Filmes":({SERIES:"Séries",NOVELAS:"Novelas",DESENHOS:"Desenhos",ANIMES:"Animes"}[activeSeriesType]));
     $("selectionLabel").textContent=searching?"Busca: "+$("searchInput").value.trim():(activeMode==="letter"?"Letra ":activeMode==="genre"?"Gênero: ":"Coleção: ")+activeValue;
-    $("backToSelection").textContent=searching?"← Voltar ao catálogo":"← Voltar às opções";
+    $("backToSelection").textContent=searching?"← Voltar ao catálogo":(showCollectionDetail?"← Voltar às coleções":"← Voltar às opções");
     renderNavigation(pool,searching);
   }
 
@@ -218,6 +245,12 @@
   function loadCollectionSelection() {
     const name = $("collectionName").value.trim();
     collectionSelectedIds = new Set(localVideos.filter(video => video.collection === name && name).map(video => video.id));
+    const meta = collectionMetaFor(name);
+    $("collectionDescription").value = meta.description || "";
+    $("collectionFanartUrl").value = meta.fanart || "";
+    const preview = $("collectionFanartPreview");
+    preview.src = meta.fanart || "";
+    preview.classList.toggle("hidden", !meta.fanart);
     renderCollectionManager();
   }
 
@@ -228,6 +261,11 @@
       $("collectionName").focus();
       return;
     }
+    collectionMetadata[name] = {
+      description: $("collectionDescription").value.trim().slice(0, 800),
+      fanart: $("collectionFanartUrl").value.trim()
+    };
+    localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
     let assigned = 0, removed = 0;
     localVideos.forEach(video => {
       if (collectionSelectedIds.has(video.id)) {
@@ -241,6 +279,66 @@
     saveLocalVideos();
     loadCollectionSelection();
     showToast("Coleção salva: " + assigned + " associação(ões) nova(s), " + removed + " removida(s).");
+  }
+
+  async function uploadCollectionFanart() {
+    const name = $("collectionName").value.trim();
+    const file = $("collectionFanartFile").files[0];
+    const token = $("githubToken").value.trim();
+    if (!name) { showToast("Informe primeiro o nome da coleção."); return; }
+    if (!file) { showToast("Selecione uma imagem de fanart."); return; }
+    if (!token) { showToast("Informe o token GitHub na área Publicar biblioteca."); return; }
+    const mimeExt = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+    const ext = mimeExt[file.type];
+    if (!ext) { showToast("Formato não permitido. Use PNG, JPG ou WEBP."); return; }
+    if (file.size > 8 * 1024 * 1024) { showToast("A fanart deve ter no máximo 8 MB."); return; }
+    const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "colecao";
+    const filename = slug + "." + ext;
+    const path = "assets/fanarts/" + filename;
+    const apiUrl = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + path;
+    const button = $("uploadCollectionFanart");
+    button.disabled = true;
+    button.textContent = "Enviando fanart...";
+    try {
+      const headers = { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28" };
+      const existing = await fetch(apiUrl, { headers, cache: "no-store" });
+      let sha = "";
+      if (existing.ok) sha = (await existing.json()).sha || "";
+      else if (existing.status !== 404) {
+        const detail = await existing.json().catch(() => ({}));
+        throw new Error("Não foi possível consultar o arquivo (" + existing.status + "): " + (detail.message || existing.statusText));
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      const body = { message: "Adiciona fanart da coleção " + name, content: btoa(binary) };
+      if (sha) body.sha = sha;
+      const saved = await fetch(apiUrl, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const result = await saved.json().catch(() => ({}));
+      if (!saved.ok) throw new Error("GitHub recusou o envio (" + saved.status + "): " + (result.message || saved.statusText));
+      const imageUrl = "./" + path;
+      $("collectionFanartUrl").value = imageUrl;
+      $("collectionFanartPreview").src = imageUrl;
+      $("collectionFanartPreview").classList.remove("hidden");
+      collectionMetadata[name] = {
+        description: $("collectionDescription").value.trim().slice(0, 800),
+        fanart: imageUrl
+      };
+      localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
+      showToast("Fanart publicada em " + path + ". Salve a coleção para concluir.");
+    } catch (error) {
+      showToast("Falha ao enviar fanart: " + (error.message || error));
+    } finally {
+      button.disabled = false;
+      button.textContent = "Enviar fanart ao GitHub";
+    }
   }
 
   function clearCollectionAssignments() {
@@ -965,7 +1063,38 @@
         if(JSON.stringify(ids)!==JSON.stringify(expected))throw Error("A conferência encontrou diferenças em "+path+".");
         confirmed.push(...checked.videos.map(normalizeVideo));total+=checked.videos.length;
       }
+      const collectionRecords = Object.entries(collectionMetadata).map(([name,meta]) => ({
+        name,
+        description: String(meta.description || ""),
+        fanart: String(meta.fanart || "")
+      })).sort((a,b) => a.name.localeCompare(b.name,"pt-BR"));
+      const collectionPath = "catalog_collections.json";
+      const collectionUrl = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + collectionPath;
+      report("Publicando dados e fanarts das coleções...");
+      const collectionCurrent = await fetch(collectionUrl, { headers, cache: "no-store" });
+      if (!collectionCurrent.ok) {
+        const detail = await collectionCurrent.json().catch(() => ({}));
+        throw Error("Leitura de " + collectionPath + " (" + collectionCurrent.status + "): " + (detail.message || collectionCurrent.statusText));
+      }
+      const collectionFile = await collectionCurrent.json();
+      const collectionBody = {
+        message: "Atualiza fanarts e descrições das coleções do LUMITUBE",
+        content: encodeBase64Utf8(JSON.stringify({version:1,updated_at:new Date().toISOString(),collections:collectionRecords},null,2)),
+        sha: collectionFile.sha
+      };
+      const collectionSaved = await fetch(collectionUrl, {method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(collectionBody)});
+      const collectionResult = await collectionSaved.json().catch(() => ({}));
+      if (!collectionSaved.ok) throw Error("Gravação de " + collectionPath + " recusada (" + collectionSaved.status + "): " + (collectionResult.message || collectionSaved.statusText));
+      const collectionVerify = await fetch(collectionUrl + "?ref=main&verify=" + Date.now(), {headers,cache:"no-store"});
+      if (!collectionVerify.ok) throw Error("Não foi possível confirmar " + collectionPath + ".");
+      const collectionVerified = await collectionVerify.json();
+      if (!collectionVerified.content) throw Error("GitHub não retornou " + collectionPath + " para conferência.");
+      const collectionChecked = JSON.parse(decodeBase64Utf8(collectionVerified.content));
+      const checkedNames = (collectionChecked.collections || []).map(item=>String(item.name)).sort();
+      const expectedNames = collectionRecords.map(item=>String(item.name)).sort();
+      if (JSON.stringify(checkedNames)!==JSON.stringify(expectedNames)) throw Error("A conferência encontrou diferenças em " + collectionPath + ".");
       published.splice(0,published.length,...confirmed);localVideos=[...confirmed];
+      localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
       localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(localVideos));localStorage.setItem(DRAFT_SYNC_KEY,"1");tokenField.value="";
       render();renderAdminList();report("SUCESSO: "+total+" conteúdo(s) publicados e confirmados nos cinco catálogos.");
       alert("Biblioteca publicada e confirmada! "+total+" conteúdo(s) gravados nos cinco catálogos compartilhados.");
@@ -981,6 +1110,21 @@
       const data=await response.json();if(!data||!Array.isArray(data.videos))throw Error("Formato inválido em "+path);
       return data.videos.map(v=>normalizeVideo({...v,type}));
     });
+    const collectionTask=fetch("./catalog_collections.json?v="+Date.now(),{cache:"no-store"})
+      .then(r=>{if(!r.ok)throw Error("catalog_collections.json não encontrado");return r.json();})
+      .then(data=>{
+        const records=Array.isArray(data.collections)?data.collections:[];
+        const remote={};
+        records.forEach(item=>{if(item&&item.name)remote[String(item.name)]={description:String(item.description||""),fanart:String(item.fanart||"")};});
+        if(IS_ADMIN){
+          try {
+            const saved=JSON.parse(localStorage.getItem(COLLECTION_META_KEY)||"null");
+            collectionMetadata=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:remote;
+          } catch { collectionMetadata=remote; }
+          localStorage.setItem(COLLECTION_META_KEY,JSON.stringify(collectionMetadata));
+        } else collectionMetadata=remote;
+      })
+      .catch(e=>{collectionMetadata={};console.warn("LUMITUBE: falha ao carregar metadados das coleções.",e);});
     const mapTask=fetch("./mapa_links.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("mapa_links.json não encontrado");return r.json();})
       .then(data=>{if(!data||Array.isArray(data)||typeof data!=="object")throw Error("Formato inválido do mapa");fantasyLinks=new Map();Object.entries(data).forEach(([k,v])=>{if(typeof v==="string"&&v.trim())fantasyLinks.set(normalizeFantasyKey(k),v.trim());});})
       .catch(e=>{fantasyLinks=new Map();console.warn("LUMITUBE: falha ao carregar mapa_links.json.",e);});
@@ -993,7 +1137,7 @@
       renderCollectionManager();
     }
     const failed=results.filter(r=>r.status==="rejected");if(failed.length)console.warn("LUMITUBE: catálogos não carregados.",failed);
-    await mapTask;
+    await Promise.all([mapTask,collectionTask]);
   }
 
   $("videoForm").addEventListener("submit", (event) => {
@@ -1059,6 +1203,7 @@
   });
 
   $("collectionName").addEventListener("change", loadCollectionSelection);
+  $("uploadCollectionFanart").addEventListener("click", uploadCollectionFanart);
   $("collectionSearch").addEventListener("input", () => {
     $("collectionFilmList").querySelectorAll("[data-collection-video]").forEach(input => {
       if (input.checked) collectionSelectedIds.add(input.dataset.collectionVideo);
@@ -1085,6 +1230,11 @@
   $("featuredHome").addEventListener("click",event=>{
     const card=event.target.closest("[data-play]");
     if(card)playVideo(card.dataset.play);
+  });
+
+  $("collectionDetail").addEventListener("click", event => {
+    const card = event.target.closest("[data-play]");
+    if (card) playVideo(card.dataset.play);
   });
 
   $("videoGrid").addEventListener("click", (event) => {
