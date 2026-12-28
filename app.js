@@ -6,16 +6,31 @@
   const DRAFT_SYNC_KEY = "lumitube_catalog_initial_sync_v1";
   const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
   const GITHUB_REPO = "mello506/lumitube";
-  const CATALOG_PATH = "catalog.json";
+  const CATALOG_FILES = { FILMES:"catalog.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
+  const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
   const published = [];
   let localVideos = IS_ADMIN ? loadDraftVideos() : [];
+  let activeMain = "FILMES", activeSeriesType = "SERIES", activeMode = "all", activeValue = "";
   let toastTimer;
+
+  function normalizeVideo(video) {
+    const item = { ...video };
+    item.type = CONTENT_TYPES.includes(String(item.type || "").toUpperCase()) ? String(item.type).toUpperCase() : "FILMES";
+    item.collection = String(item.collection || "");
+    item.genre = String(item.genre || item.category || "");
+    item.category = item.genre;
+    const first = String(item.title || "").trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase();
+    item.letter = String(item.letter || first || "#").toUpperCase().slice(0,1);
+    if (!/^[A-Z]$/.test(item.letter)) item.letter = "#";
+    return item;
+  }
+  function currentType() { return activeMain === "FILMES" ? "FILMES" : activeSeriesType; }
 
   function loadDraftVideos() {
     try {
       const value = JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) || "[]");
-      return Array.isArray(value) ? value : [];
+      return Array.isArray(value) ? value.map(normalizeVideo) : [];
     } catch {
       return [];
     }
@@ -47,58 +62,51 @@
   }
 
   function render() {
-    const query = $("searchInput").value.trim().toLocaleLowerCase("pt-BR");
-    const category = $("categoryFilter").value;
-    const videos = allVideos().filter((video) => {
-      const haystack = [video.title, video.category, video.description].join(" ").toLocaleLowerCase("pt-BR");
-      return (!query || haystack.includes(query)) && (!category || video.category === category);
-    });
-    $("resultCount").textContent = videos.length + (videos.length === 1 ? " vídeo" : " vídeos");
-    $("videoGrid").innerHTML = videos.map((video) => {
-      const poster = video.poster
-        ? '<img src="' + escapeHtml(video.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
-        : '<span class="poster-fallback">▶</span>';
-      return '<article class="video-card" data-play="' + escapeHtml(video.id) + '">' +
-        '<div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div>' +
-        '<div class="video-meta"><h3>' + escapeHtml(video.title) + '</h3><p>' +
-        escapeHtml(video.category || "Sem categoria") +
-        (video.duration ? " · " + escapeHtml(video.duration) : "") + '</p></div></article>';
+    const query=$("searchInput").value.trim().toLocaleLowerCase("pt-BR"), type=currentType();
+    let videos=allVideos().map(normalizeVideo).filter(v=>v.type===type);
+    if(activeMode==="collection") videos=videos.filter(v=>v.collection);
+    if(activeMode==="genre") videos=videos.filter(v=>v.genre);
+    if(activeMode==="letter") videos=videos.filter(v=>v.letter);
+    if(activeValue) videos=videos.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:v.letter===activeValue);
+    videos=videos.filter(v=>!query||[v.title,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
+    $("resultCount").textContent=videos.length+(videos.length===1?" vídeo":" vídeos");
+    $("videoGrid").innerHTML=videos.map(v=>{
+      const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
+      const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
+      return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
     }).join("");
-    $("emptyState").classList.toggle("hidden", allVideos().length > 0);
-    $("videoGrid").classList.toggle("hidden", videos.length === 0);
-    if (allVideos().length && videos.length === 0) {
-      $("videoGrid").innerHTML = "";
-      $("emptyState").classList.remove("hidden");
-      $("emptyState").querySelector("h3").textContent = "Nenhum vídeo encontrado";
-      $("emptyState").querySelector("p").textContent = "Tente outra busca ou categoria.";
-      $("emptyAdd").classList.add("hidden");
-    } else {
-      $("emptyState").querySelector("h3").textContent = allVideos().length
-        ? "Biblioteca compartilhada"
-        : (IS_ADMIN ? "Biblioteca pronta para cadastro" : "Biblioteca em preparação");
-      $("emptyState").querySelector("p").textContent = allVideos().length
-        ? "Os filmes disponíveis aparecem nesta biblioteca."
-        : (IS_ADMIN ? "Adicione os filmes de teste e publique o catálogo." : "O administrador ainda não publicou filmes.");
-      $("emptyAdd").classList.toggle("hidden", !IS_ADMIN);
-    }
-    updateCategories();
+    $("emptyState").classList.toggle("hidden",videos.length>0); $("videoGrid").classList.toggle("hidden",videos.length===0);
+    $("emptyState").querySelector("h3").textContent=allVideos().length?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
+    $("emptyState").querySelector("p").textContent=allVideos().length?"Escolha outra seção ou ajuste a busca.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
+    $("emptyAdd").classList.toggle("hidden",!IS_ADMIN||videos.length>0);
+    $("libraryTitle").textContent=activeMain==="FILMES"?"Filmes":({SERIES:"Séries",NOVELAS:"Novelas",DESENHOS:"Desenhos",ANIMES:"Animes"}[activeSeriesType]);
+    renderNavigation();
   }
 
-  function updateCategories() {
-    const select = $("categoryFilter");
-    const current = select.value;
-    const categories = [...new Set(allVideos().map((v) => v.category).filter(Boolean))].sort((a,b) => a.localeCompare(b, "pt-BR"));
-    select.innerHTML = '<option value="">Todas as categorias</option>' +
-      categories.map((category) => '<option value="' + escapeHtml(category) + '">' + escapeHtml(category) + '</option>').join("");
-    select.value = categories.includes(current) ? current : "";
+  function renderNavigation() {
+    document.querySelectorAll("[data-main]").forEach(b=>b.classList.toggle("active",b.dataset.main===activeMain));
+    const sub=$("subNav"), detail=$("detailNav"), valuesNav=$("valueNav");
+    if(activeMain==="FILMES") {
+      sub.innerHTML=[["all","Todos"],["collection","Coleções"],["genre","Gêneros"],["letter","A–Z"]].map(([m,l])=>'<button type="button" class="catalog-chip '+(activeMode===m?"active":"")+'" data-mode="'+m+'">'+l+'</button>').join("");
+      detail.innerHTML="";
+    } else {
+      sub.innerHTML=[["SERIES","Séries"],["NOVELAS","Novelas"],["DESENHOS","Desenhos"],["ANIMES","Animes"]].map(([t,l])=>'<button type="button" class="catalog-chip '+(activeSeriesType===t?"active":"")+'" data-series-type="'+t+'">'+l+'</button>').join("");
+      detail.innerHTML=[["all","Todos"],["collection","Coleções"],["genre","Gêneros"],["letter","A–Z"]].map(([m,l])=>'<button type="button" class="catalog-chip '+(activeMode===m?"active":"")+'" data-mode="'+m+'">'+l+'</button>').join("");
+    }
+    const pool=allVideos().map(normalizeVideo).filter(v=>v.type===currentType());
+    const list=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):activeMode==="letter"?pool.map(v=>v.letter):[];
+    const unique=[...new Set(list.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
+    valuesNav.innerHTML=unique.map(v=>'<button type="button" class="catalog-chip '+(activeValue===v?"active":"")+'" data-value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</button>').join("");
   }
+  function selectMain(main){activeMain=main;activeMode="all";activeValue="";if(main==="SERIES")activeSeriesType="SERIES";render();}
+  function selectMode(mode){activeMode=mode;activeValue="";render();}
 
   function renderAdminList() {
     if (!IS_ADMIN) return;
     $("adminCount").textContent = String(localVideos.length);
     $("adminList").innerHTML = localVideos.length ? localVideos.map((video) =>
       '<div class="admin-item"><div><strong>' + escapeHtml(video.title) + '</strong><small>' +
-      escapeHtml(video.category || "Sem categoria") + '</small></div><div class="admin-item-actions">' +
+      escapeHtml(video.type+" · "+(video.collection||"Sem coleção")+" · "+(video.genre||"Sem gênero")) + '</small></div><div class="admin-item-actions">' +
       '<button class="button button-outline" data-edit="' + escapeHtml(video.id) + '">Editar</button>' +
       '<button class="button button-outline" data-delete="' + escapeHtml(video.id) + '">Excluir</button></div></div>'
     ).join("") : '<p class="small-note">Nenhum vídeo adicionado neste navegador.</p>';
@@ -116,7 +124,10 @@
     if (!video) return;
     $("videoId").value = video.id;
     $("videoTitle").value = video.title || "";
-    $("videoCategory").value = video.category || "";
+    $("videoType").value = video.type || "FILMES";
+    $("videoCollection").value = video.collection || "";
+    $("videoCategory").value = video.genre || video.category || "";
+    $("videoLetter").value = video.letter || "";
     $("videoDuration").value = video.duration || "";
     $("videoUrl").value = video.url || "";
     $("videoPoster").value = video.poster || "";
@@ -724,7 +735,7 @@
 
   function exportCatalog() {
     if (!IS_ADMIN) return;
-    const data = JSON.stringify({ version: 1, videos: localVideos }, null, 2);
+    const data = JSON.stringify({ version: 2, videos: localVideos.map(normalizeVideo) }, null, 2);
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -745,12 +756,16 @@
         .map((v) => ({
           id: String(v.id || crypto.randomUUID()),
           title: v.title.slice(0, 120),
-          category: String(v.category || "").slice(0, 50),
+          category: String(v.genre || v.category || "").slice(0, 50),
+          type: CONTENT_TYPES.includes(String(v.type||"").toUpperCase())?String(v.type).toUpperCase():"FILMES",
+          collection: String(v.collection||"").slice(0,100),
+          genre: String(v.genre||v.category||"").slice(0,50),
+          letter: String(v.letter||"").slice(0,1).toUpperCase(),
           duration: String(v.duration || "").slice(0, 20),
           url: v.url,
           poster: String(v.poster || ""),
           description: String(v.description || "").slice(0, 600)
-        }));
+        })).map(normalizeVideo);
       localVideos = clean;
       saveLocalVideos();
       showToast(clean.length + " vídeos importados.");
@@ -775,123 +790,59 @@
   }
 
   async function publishCatalog() {
-    const status = $("publishStatus");
-    const report = (message) => {
-      if (status) status.textContent = message;
-      console.info("LUMITUBE / publicação:", message);
-    };
-    if (!IS_ADMIN) {
-      report("Modo administrador não ativo. Abra o endereço com ?modo=admin.");
-      alert("Modo administrador não ativo. Abra o endereço com ?modo=admin.");
-      return;
-    }
-    const tokenField = $("githubToken");
-    const token = tokenField.value.trim();
-    if (!token) {
-      report("ERRO: informe o token completo do GitHub.");
-      alert("Informe o token completo do GitHub no campo indicado.");
-      tokenField.focus();
-      return;
-    }
-    const button = $("publishCatalog");
-    button.disabled = true;
-    button.textContent = "Publicando...";
-    try {
-      report("Conectando ao GitHub e consultando catalog.json...");
-      const apiUrl = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + CATALOG_PATH;
-      const headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer " + token,
-        "X-GitHub-Api-Version": "2022-11-28"
-      };
-      const currentResponse = await fetch(apiUrl, { headers, cache: "no-store" });
-      if (!currentResponse.ok) {
-        const detail = await currentResponse.json().catch(() => ({}));
-        throw new Error("Leitura do catálogo (" + currentResponse.status + "): " + (detail.message || currentResponse.statusText));
+    const status=$("publishStatus"), report=m=>{if(status)status.textContent=m;console.info("LUMITUBE / publicação:",m);};
+    if(!IS_ADMIN){report("Modo administrador não ativo.");return;}
+    const tokenField=$("githubToken"), token=tokenField.value.trim();
+    if(!token){report("ERRO: informe o token completo do GitHub.");alert("Informe o token completo do GitHub.");tokenField.focus();return;}
+    const button=$("publishCatalog");button.disabled=true;button.textContent="Publicando...";
+    try{
+      const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+      const confirmed=[];let total=0;
+      for(const type of CONTENT_TYPES){
+        const path=CATALOG_FILES[type],url="https://api.github.com/repos/"+GITHUB_REPO+"/contents/"+path;
+        report("Publicando catálogo "+type+"...");
+        const current=await fetch(url,{headers,cache:"no-store"});
+        if(!current.ok){const d=await current.json().catch(()=>({}));throw Error("Leitura de "+path+" ("+current.status+"): "+(d.message||current.statusText));}
+        const file=await current.json(), videos=localVideos.map(normalizeVideo).filter(v=>v.type===type);
+        const body={message:"Atualiza catálogo "+type+" do LUMITUBE",content:encodeBase64Utf8(JSON.stringify({version:2,category:type,updated_at:new Date().toISOString(),videos},null,2)),sha:file.sha};
+        const saved=await fetch(url,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
+        const sd=await saved.json().catch(()=>({}));
+        if(!saved.ok)throw Error("Gravação de "+path+" recusada ("+saved.status+"): "+(sd.message||saved.statusText));
+        const verify=await fetch(url+"?ref=main&verify="+Date.now(),{headers,cache:"no-store"});
+        if(!verify.ok)throw Error("Não foi possível confirmar "+path+" ("+verify.status+").");
+        const vf=await verify.json();if(!vf.content)throw Error("GitHub não retornou "+path+" para conferência.");
+        const checked=JSON.parse(decodeBase64Utf8(vf.content)), ids=(checked.videos||[]).map(v=>String(v.id)).sort(), expected=videos.map(v=>String(v.id)).sort();
+        if(JSON.stringify(ids)!==JSON.stringify(expected))throw Error("A conferência encontrou diferenças em "+path+".");
+        confirmed.push(...checked.videos.map(normalizeVideo));total+=checked.videos.length;
       }
-      const currentFile = await currentResponse.json();
-      if (!currentFile.sha) throw new Error("O GitHub não informou o SHA atual de catalog.json.");
-      report("Enviando " + localVideos.length + " vídeo(s) para o GitHub...");
-      const catalog = { version: 1, updated_at: new Date().toISOString(), videos: localVideos };
-      const payload = { message: "Atualiza biblioteca compartilhada do LUMITUBE", content: encodeBase64Utf8(JSON.stringify(catalog, null, 2)), sha: currentFile.sha };
-      const saveResponse = await fetch(apiUrl, { method: "PUT", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      const saved = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok) throw new Error("Gravação recusada (" + saveResponse.status + "): " + (saved.message || saveResponse.statusText));
-      report("Gravação recebida. Conferindo o catálogo diretamente no GitHub...");
-      const verifyResponse = await fetch(apiUrl + "?ref=main&verify=" + Date.now(), { headers, cache: "no-store" });
-      if (!verifyResponse.ok) {
-        const detail = await verifyResponse.json().catch(() => ({}));
-        throw new Error("Não foi possível confirmar (" + verifyResponse.status + "): " + (detail.message || verifyResponse.statusText));
-      }
-      const verifyFile = await verifyResponse.json();
-      if (!verifyFile.content) throw new Error("O GitHub não retornou o conteúdo para conferência.");
-      const verifiedCatalog = JSON.parse(decodeBase64Utf8(verifyFile.content));
-      if (!Array.isArray(verifiedCatalog.videos)) throw new Error("O catálogo retornado pelo GitHub está em formato inválido.");
-      const expectedIds = localVideos.map((video) => String(video.id)).sort();
-      const verifiedIds = verifiedCatalog.videos.map((video) => String(video.id)).sort();
-      if (JSON.stringify(expectedIds) !== JSON.stringify(verifiedIds)) throw new Error("A conferência encontrou diferenças entre os vídeos enviados e o arquivo gravado.");
-      published.splice(0, published.length, ...verifiedCatalog.videos);
-      localVideos = [...verifiedCatalog.videos];
-      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
-      tokenField.value = "";
-      render();
-      renderAdminList();
-      report("SUCESSO: " + verifiedCatalog.videos.length + " vídeo(s) publicados e confirmados no GitHub.");
-      alert("Biblioteca publicada e confirmada! " + verifiedCatalog.videos.length + " vídeo(s) gravados no catálogo compartilhado.");
-    } catch (error) {
-      console.error("LUMITUBE / publicação do catálogo:", error);
-      const message = String(error && error.message ? error.message : error);
-      report("FALHA NA PUBLICAÇÃO: " + message);
-      alert("FALHA NA PUBLICAÇÃO:\n" + message + "\n\nO catálogo central não foi confirmado. Anote esta mensagem.");
-    } finally {
-      button.disabled = false;
-      button.textContent = "Publicar biblioteca compartilhada";
-    }
+      published.splice(0,published.length,...confirmed);localVideos=[...confirmed];
+      localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(localVideos));localStorage.setItem(DRAFT_SYNC_KEY,"1");tokenField.value="";
+      render();renderAdminList();report("SUCESSO: "+total+" conteúdo(s) publicados e confirmados nos cinco catálogos.");
+      alert("Biblioteca publicada e confirmada! "+total+" conteúdo(s) gravados nos cinco catálogos compartilhados.");
+    }catch(error){
+      const msg=String(error&&error.message?error.message:error);console.error("LUMITUBE / publicação:",error);
+      report("FALHA NA PUBLICAÇÃO: "+msg);alert("FALHA NA PUBLICAÇÃO:\n"+msg+"\n\nOs catálogos não foram todos confirmados.");
+    }finally{button.disabled=false;button.textContent="Publicar catálogos compartilhados";}
   }
   async function loadPublishedCatalog() {
-    // Lê o arquivo do branch principal, evitando a cópia antiga servida pelo cache do Pages.
-    const sharedCatalogUrl = "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/" +
-      CATALOG_PATH + "?v=" + Date.now();
-    const catalogTask = fetch(sharedCatalogUrl, { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => {
-        if (data && Array.isArray(data.videos)) {
-          published.push(...data.videos);
-          if (IS_ADMIN) {
-            // Na primeira sincronização, limpa o rascunho antigo. Depois preserva novos rascunhos locais.
-            if (localStorage.getItem(DRAFT_SYNC_KEY) !== "1") {
-              localVideos = [...published];
-              localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
-              localStorage.setItem(DRAFT_SYNC_KEY, "1");
-            }
-            renderAdminList();
-          }
-        }
-      })
-      .catch(() => {
-        // O catálogo vazio é válido durante a configuração inicial.
-      });
-
-    const mapTask = fetch("./mapa_links.json", { cache: "no-store" })
-      .then((response) => {
-        if (!response.ok) throw new Error("mapa_links.json não encontrado");
-        return response.json();
-      })
-      .then((data) => {
-        if (!data || Array.isArray(data) || typeof data !== "object") throw new Error("Formato inválido do mapa de links");
-        fantasyLinks = new Map();
-        Object.entries(data).forEach(([fantasyUrl, realUrl]) => {
-          if (typeof realUrl === "string" && realUrl.trim()) {
-            fantasyLinks.set(normalizeFantasyKey(fantasyUrl), realUrl.trim());
-          }
-        });
-      })
-      .catch((error) => {
-        fantasyLinks = new Map();
-        console.warn("LUMITUBE: falha ao carregar mapa_links.json.", error);
-      });
-
-    await Promise.all([catalogTask, mapTask]);
+    const tasks=CONTENT_TYPES.map(async type=>{
+      const path=CATALOG_FILES[type],url="https://raw.githubusercontent.com/"+GITHUB_REPO+"/main/"+path+"?v="+Date.now();
+      const response=await fetch(url,{cache:"no-store"});if(!response.ok)throw Error(path+" não encontrado");
+      const data=await response.json();if(!data||!Array.isArray(data.videos))throw Error("Formato inválido em "+path);
+      return data.videos.map(v=>normalizeVideo({...v,type}));
+    });
+    const mapTask=fetch("./mapa_links.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("mapa_links.json não encontrado");return r.json();})
+      .then(data=>{if(!data||Array.isArray(data)||typeof data!=="object")throw Error("Formato inválido do mapa");fantasyLinks=new Map();Object.entries(data).forEach(([k,v])=>{if(typeof v==="string"&&v.trim())fantasyLinks.set(normalizeFantasyKey(k),v.trim());});})
+      .catch(e=>{fantasyLinks=new Map();console.warn("LUMITUBE: falha ao carregar mapa_links.json.",e);});
+    const results=await Promise.allSettled(tasks),loaded=results.filter(r=>r.status==="fulfilled").flatMap(r=>r.value);
+    published.splice(0,published.length,...loaded);
+    if(IS_ADMIN){
+      if(localStorage.getItem(DRAFT_SYNC_KEY)!=="1"){localVideos=[...published];localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(localVideos));localStorage.setItem(DRAFT_SYNC_KEY,"1");}
+      else localVideos=localVideos.map(normalizeVideo);
+      renderAdminList();
+    }
+    const failed=results.filter(r=>r.status==="rejected");if(failed.length)console.warn("LUMITUBE: catálogos não carregados.",failed);
+    await mapTask;
   }
 
   $("videoForm").addEventListener("submit", (event) => {
@@ -901,7 +852,11 @@
     const video = {
       id,
       title: $("videoTitle").value.trim(),
+      type: $("videoType").value,
+      collection: $("videoCollection").value.trim(),
+      genre: $("videoCategory").value.trim(),
       category: $("videoCategory").value.trim(),
+      letter: $("videoLetter").value.trim() || $("videoTitle").value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase(),
       duration: $("videoDuration").value.trim(),
       url: $("videoUrl").value.trim(),
       poster: $("videoPoster").value.trim(),
@@ -961,7 +916,15 @@
   $("exportCatalog").addEventListener("click", exportCatalog);
   $("importCatalog").addEventListener("change", (event) => importCatalog(event.target.files[0]));
   $("searchInput").addEventListener("input", render);
-  $("categoryFilter").addEventListener("change", render);
+  $("mainNav").addEventListener("click",e=>{const b=e.target.closest("[data-main]");if(b)selectMain(b.dataset.main);});
+  $("subNav").addEventListener("click",e=>{
+    const t=e.target.closest("[data-series-type]"),m=e.target.closest("[data-mode]");
+    if(t){activeSeriesType=t.dataset.seriesType;activeMode="all";activeValue="";render();}
+    else if(m)selectMode(m.dataset.mode);
+  });
+  $("detailNav").addEventListener("click",e=>{const m=e.target.closest("[data-mode]");if(m)selectMode(m.dataset.mode);});
+  $("valueNav").addEventListener("click",e=>{const v=e.target.closest("[data-value]");if(v){activeValue=v.dataset.value;render();}});
+  $("videoTitle").addEventListener("input",()=>{if(!$("videoLetter").value.trim())$("videoLetter").value=$("videoTitle").value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase();});
 
   loadPublishedCatalog().then(render);
   renderAdminList();
