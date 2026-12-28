@@ -86,7 +86,7 @@
   function renderCollectionDetail(videos, name) {
     const meta = collectionMetaFor(name);
     const art = meta.fanart
-      ? '<img class="collection-hero-art" src="' + escapeHtml(meta.fanart) + '" alt="" onerror="this.style.display=\'none\'">'
+      ? '<img class="collection-hero-art" src="' + escapeHtml(meta.fanart) + '" alt="" onerror="this.remove()">' 
       : '<div class="collection-hero-placeholder"></div>';
     const description = meta.description
       ? '<p>' + escapeHtml(meta.description) + '</p>'
@@ -172,8 +172,16 @@
     const source=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):pool.map(v=>v.letter);
     const options=[...new Set(source.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
     const title=activeMode==="collection"?"Escolha uma coleção":activeMode==="genre"?"Escolha um gênero":"Escolha uma letra";
+    const choices=activeMode==="collection"
+      ? '<div class="collection-choice-grid">'+options.map(name=>{
+          const meta=collectionMetaFor(name);
+          const count=pool.filter(video=>video.collection===name).length;
+          const image=meta.fanart?'<img src="'+escapeHtml(meta.fanart)+'" alt="" loading="lazy" onerror="this.remove()">':'';
+          return '<button class="collection-choice-card" type="button" data-value="'+escapeHtml(name)+'">'+image+'<span class="collection-choice-shade"></span><strong>'+escapeHtml(name)+'</strong><small>'+count+(count===1?' filme':' filmes')+'</small></button>';
+        }).join("")+'</div>'
+      : '<div class="selection-options selection-options-list">'+options.map(v=>'<button class="selection-choice" type="button" data-value="'+escapeHtml(v)+'"><strong>'+escapeHtml(v)+'</strong><span>›</span></button>').join("")+'</div>';
     view.innerHTML='<div class="selection-intro"><button class="back-home" type="button" data-home>← Voltar às categorias</button><h3>'+title+'</h3><p>'+options.length+(options.length===1?" opção disponível":" opções disponíveis")+'</p></div>'+
-      (options.length?'<div class="selection-options selection-options-list">'+options.map(v=>'<button class="selection-choice" type="button" data-value="'+escapeHtml(v)+'"><strong>'+escapeHtml(v)+'</strong><span>›</span></button>').join("")+'</div>':'<div class="selection-empty">Ainda não há opções cadastradas nesta categoria.</div>');
+      (options.length?choices:'<div class="selection-empty">Ainda não há opções cadastradas nesta categoria.</div>');
   }
 
   function selectMain(main){activeMain=main;activeMode="";activeValue="";activeView="home";if(main==="SERIES")activeSeriesType="SERIES";render();}
@@ -1071,10 +1079,19 @@
         const remote={};
         records.forEach(item=>{if(item&&item.name)remote[String(item.name)]={description:String(item.description||""),fanart:String(item.fanart||"")};});
         if(IS_ADMIN){
+          let saved={};
           try {
-            const saved=JSON.parse(localStorage.getItem(COLLECTION_META_KEY)||"null");
-            collectionMetadata=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:remote;
-          } catch { collectionMetadata=remote; }
+            const value=JSON.parse(localStorage.getItem(COLLECTION_META_KEY)||"null");
+            if(value&&typeof value==="object"&&!Array.isArray(value))saved=value;
+          } catch {}
+          collectionMetadata={...remote,...saved};
+          Object.entries(remote).forEach(([name,meta])=>{
+            const local=saved[name]||{};
+            collectionMetadata[name]={
+              description:String(local.description||meta.description||""),
+              fanart:String(local.fanart||meta.fanart||"")
+            };
+          });
           localStorage.setItem(COLLECTION_META_KEY,JSON.stringify(collectionMetadata));
         } else collectionMetadata=remote;
       })
