@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
-  <link rel="stylesheet" href="./styles.css?v=20261227b">
+  <link rel="stylesheet" href="./styles.css?v=20261227c">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
@@ -65,8 +65,9 @@
     </form>
     <div class="form-row" style="margin-top:16px;align-items:end">
       <label>Token GitHub do administrador<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
-      <button class="button button-primary" id="publishCatalog" type="button">Publicar biblioteca compartilhada</button>
+      <button class="button button-primary" id="publishCatalog" type="button" onclick="document.getElementById('publishStatus').textContent='Botão acionado. Iniciando a publicação...'">Publicar biblioteca compartilhada</button>
     </div>
+    <p id="publishStatus" class="publish-status" role="status" aria-live="assertive">Aguardando publicação.</p>
     <div class="admin-list-heading"><h3>Filmes no catálogo de trabalho</h3><span id="adminCount">0</span></div>
     <div id="adminList" class="admin-list"></div>
     <div class="data-actions"><button class="button button-outline" id="exportCatalog" type="button">Exportar catálogo JSON</button><label class="button button-outline import-label">Importar catálogo JSON<input id="importCatalog" type="file" accept=".json,application/json" hidden></label></div>
@@ -81,6 +82,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261227b" defer></script>
+  <script src="./app.js?v=20261227c" defer></script>
 </body>
 </html>
