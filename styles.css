@@ -352,3 +352,12 @@ body.collection-standalone .collection-posters-section{
     margin-top:-11svh!important;
   }
 }
+
+
+/* Coleção: remover o escurecimento sobre a parte inferior da fanart */
+body.collection-standalone .collection-hero-shade{
+  background:linear-gradient(90deg,#05070df0 0%,#05070d99 38%,#05070d08 85%)!important;
+}
+body.collection-standalone .collection-posters-section{
+  background:transparent!important;
+}
