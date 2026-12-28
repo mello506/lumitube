@@ -1359,7 +1359,9 @@
     }
     $("adminOpen").hidden = false;
     $("emptyAdd").hidden = false;
-    $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
+    $("adminOpen").addEventListener("click", () => $("adminChoiceDialog").showModal());
+    $("adminChoiceClose").addEventListener("click", () => $("adminChoiceDialog").close());
+    $("openAdminFilms").addEventListener("click", () => { $("adminChoiceDialog").close(); $("adminDialog").showModal(); });
     $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
     // O aviso precisa ficar dentro do diálogo: elementos fora dele ficam atrás da camada modal.
     $("adminDialog").appendChild($("toast"));
