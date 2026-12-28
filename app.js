@@ -144,15 +144,44 @@
   function selectMain(main){activeMain=main;activeMode="";activeValue="";activeView="home";if(main==="SERIES")activeSeriesType="SERIES";render();}
   function selectMode(mode){activeMode=mode;activeValue="";activeView="chooser";render();}
 
+  let adminPage = 0;
+  const ADMIN_PAGE_SIZE = 30;
+
   function renderAdminList() {
     if (!IS_ADMIN) return;
-    $("adminCount").textContent = String(localVideos.length);
-    $("adminList").innerHTML = localVideos.length ? localVideos.map((video) =>
-      '<div class="admin-item"><div><strong>' + escapeHtml(video.title) + '</strong><small>' +
-      escapeHtml(video.type+" · "+(video.collection||"Sem coleção")+" · "+(video.genre||"Sem gênero")+(video.featured?" · DESTAQUE":"")) + '</small></div><div class="admin-item-actions">' +
-      '<button class="button button-outline" data-edit="' + escapeHtml(video.id) + '">Editar</button>' +
-      '<button class="button button-outline" data-delete="' + escapeHtml(video.id) + '">Excluir</button></div></div>'
-    ).join("") : '<p class="small-note">Nenhum vídeo adicionado neste navegador.</p>';
+    const query = ($("adminSearch")?.value || "").trim().toLocaleLowerCase("pt-BR");
+    const type = $("adminFilterType")?.value || "TODOS";
+    const filtered = localVideos.map(normalizeVideo)
+      .filter(video => type === "TODOS" || video.type === type)
+      .filter(video => !query || [video.title,video.id,video.collection,video.genre].join(" ").toLocaleLowerCase("pt-BR").includes(query))
+      .sort((a,b) => a.title.localeCompare(b.title,"pt-BR"));
+    const totalPages=Math.max(1,Math.ceil(filtered.length/ADMIN_PAGE_SIZE));
+    adminPage=Math.min(adminPage,totalPages-1);
+    const start=adminPage*ADMIN_PAGE_SIZE, pageItems=filtered.slice(start,start+ADMIN_PAGE_SIZE);
+    const films=localVideos.filter(v=>v.type==="FILMES").length;
+    const others=localVideos.length-films;
+    const filmHighlights=localVideos.filter(v=>v.type==="FILMES"&&v.featured).length;
+    const otherHighlights=localVideos.filter(v=>v.type!=="FILMES"&&v.featured).length;
+    $("adminCount").textContent=localVideos.length.toLocaleString("pt-BR");
+    $("adminTotal").textContent=localVideos.length.toLocaleString("pt-BR");
+    $("adminFilmsTotal").textContent=films.toLocaleString("pt-BR");
+    $("adminSeriesTotal").textContent=others.toLocaleString("pt-BR");
+    $("adminHighlightsTotal").textContent=(filmHighlights+otherHighlights).toLocaleString("pt-BR");
+    $("adminHighlightSummary").textContent="Filmes: "+filmHighlights+"/10 · Séries e outros: "+otherHighlights+"/10";
+    $("adminResultsInfo").textContent=filtered.length?"Exibindo "+(start+1)+"–"+Math.min(start+ADMIN_PAGE_SIZE,filtered.length)+" de "+filtered.length.toLocaleString("pt-BR")+" resultados":"Nenhum resultado encontrado";
+    $("adminPageInfo").textContent="Página "+(adminPage+1)+" de "+totalPages;
+    $("adminPrev").disabled=adminPage===0;
+    $("adminNext").disabled=adminPage>=totalPages-1;
+    $("adminHighlights").innerHTML=localVideos.filter(v=>v.featured).sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"))
+      .map(v=>'<span class="admin-highlight-chip">'+escapeHtml(v.title)+'<button type="button" data-feature="'+escapeHtml(v.id)+'" aria-label="Remover destaque">×</button></span>').join("")
+      ||'<span class="small-note">Nenhum destaque selecionado.</span>';
+    $("adminList").innerHTML=pageItems.length?pageItems.map(video=>
+      '<div class="admin-item"><div class="admin-item-main"><strong>'+escapeHtml(video.title)+'</strong><small>'+
+      escapeHtml(video.id+" · "+video.type+" · "+(video.genre||"Sem gênero"))+'</small></div><div class="admin-item-actions">'+
+      '<button class="button '+(video.featured?'button-featured':'button-outline')+'" data-feature="'+escapeHtml(video.id)+'">'+(video.featured?'★ Destaque':'☆ Destacar')+'</button>'+
+      '<button class="button button-outline" data-edit="'+escapeHtml(video.id)+'">Editar</button>'+
+      '<button class="button button-outline button-delete" data-delete="'+escapeHtml(video.id)+'">Excluir</button></div></div>'
+    ).join(""):'<p class="small-note admin-no-results">Nenhum conteúdo corresponde à pesquisa.</p>';
   }
 
   function resetForm() {
@@ -920,21 +949,42 @@
     else localVideos.push(video);
     saveLocalVideos();
     resetForm();
-    showToast("Vídeo salvo neste navegador.");
+    $("adminEditor").open=false;
+    showToast("Conteúdo salvo no rascunho administrativo.");
   });
 
-  $("adminList").addEventListener("click", (event) => {
-    if (!IS_ADMIN) return;
-    const edit = event.target.closest("[data-edit]");
-    const del = event.target.closest("[data-delete]");
-    if (edit) editVideo(edit.dataset.edit);
-    if (del && confirm("Excluir este vídeo deste navegador?")) {
-      localVideos = localVideos.filter((video) => video.id !== del.dataset.delete);
-      saveLocalVideos();
-      resetForm();
-      showToast("Vídeo excluído.");
+  function toggleFeatured(id) {
+    const video=localVideos.find(item=>item.id===id);
+    if(!video)return;
+    if(!video.featured){
+      const count=localVideos.filter(item=>item.id!==id&&item.featured&&(video.type==="FILMES"?item.type==="FILMES":item.type!=="FILMES")).length;
+      if(count>=10){showToast(video.type==="FILMES"?"Limite de 10 filmes em destaque atingido.":"Limite de 10 conteúdos de séries e outros em destaque atingido.");return;}
+    }
+    video.featured=!video.featured;
+    saveLocalVideos();
+    showToast(video.featured?"Destaque selecionado.":"Destaque removido.");
+  }
+
+  $("adminList").addEventListener("click",event=>{
+    if(!IS_ADMIN)return;
+    const feature=event.target.closest("[data-feature]");
+    const edit=event.target.closest("[data-edit]");
+    const del=event.target.closest("[data-delete]");
+    if(feature)toggleFeatured(feature.dataset.feature);
+    if(edit){editVideo(edit.dataset.edit);$("adminEditor").open=true;$("adminEditor").scrollIntoView({behavior:"smooth",block:"start"});}
+    if(del&&confirm("Excluir este conteúdo do rascunho administrativo?")){
+      localVideos=localVideos.filter(video=>video.id!==del.dataset.delete);
+      saveLocalVideos();resetForm();showToast("Conteúdo excluído do rascunho.");
     }
   });
+  $("adminHighlights").addEventListener("click",event=>{
+    const feature=event.target.closest("[data-feature]");
+    if(feature)toggleFeatured(feature.dataset.feature);
+  });
+  $("adminSearch").addEventListener("input",()=>{adminPage=0;renderAdminList();});
+  $("adminFilterType").addEventListener("change",()=>{adminPage=0;renderAdminList();});
+  $("adminPrev").addEventListener("click",()=>{adminPage=Math.max(0,adminPage-1);renderAdminList();});
+  $("adminNext").addEventListener("click",()=>{adminPage+=1;renderAdminList();});
 
   $("featuredHome").addEventListener("click",event=>{
     const card=event.target.closest("[data-play]");
