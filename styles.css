@@ -2,3 +2,8 @@
 
 /* Integração Shaka Player */
 .player-host .shaka-video-container{width:100%;height:100%;min-height:100%;background:#000}.player-host .shaka-video-container video{width:100%;height:100%;object-fit:contain}.player-host .shaka-controls-container{font-family:Inter,Segoe UI,Arial,sans-serif}.player-host .shaka-controls-button-panel{color:#f4f6fb}.player-host .shaka-controls-button-panel button{color:#f4f6fb}
+
+
+/* Avisos de publicação visíveis dentro da janela administrativa */
+.dialog .toast{position:static;display:none;opacity:0;transform:none;margin-top:12px;pointer-events:auto;}
+.dialog .toast.show{display:block;opacity:1;transform:none;}
