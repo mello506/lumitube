@@ -1359,15 +1359,13 @@
     }
     $("adminOpen").hidden = false;
     $("emptyAdd").hidden = false;
-    $("adminOpen").addEventListener("click", () => $("adminChoiceDialog").showModal());
-    $("adminChoiceClose").addEventListener("click", () => $("adminChoiceDialog").close());
-    $("openAdminFilms").addEventListener("click", () => { $("adminChoiceDialog").close(); $("adminDialog").showModal(); });
+    $("openAdminFilms").addEventListener("click", () => $("adminDialog").showModal());
+    $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
     $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
     // O aviso precisa ficar dentro do diálogo: elementos fora dele ficam atrás da camada modal.
     $("adminDialog").appendChild($("toast"));
     $("publishCatalog").addEventListener("click", publishCatalog);
     $("adminDialog").querySelector(".dialog-header h2").textContent = "Administração da biblioteca compartilhada";
-    $("adminChoiceDialog").showModal();
   } else {
     $("adminOpen").hidden = true;
     $("emptyAdd").hidden = true;
