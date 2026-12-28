@@ -1099,7 +1099,7 @@
         const records=Array.isArray(data.collections)?data.collections:[];
         const remote={};
         records.forEach(item=>{if(item&&item.name)remote[String(item.name)]={description:String(item.description||""),fanart:String(item.fanart||"")};});
-        if(IS_ADMIN){
+        if(IS_ADMIN || IS_COLLECTION_TAB){
           let saved={};
           try {
             const value=JSON.parse(localStorage.getItem(COLLECTION_META_KEY)||"null");
@@ -1113,7 +1113,7 @@
               fanart:String(local.fanart||meta.fanart||"")
             };
           });
-          localStorage.setItem(COLLECTION_META_KEY,JSON.stringify(collectionMetadata));
+          if (IS_ADMIN) localStorage.setItem(COLLECTION_META_KEY,JSON.stringify(collectionMetadata));
         } else collectionMetadata=remote;
       })
       .catch(e=>{collectionMetadata={};console.warn("LUMITUBE: falha ao carregar metadados das coleções.",e);});
