@@ -251,6 +251,8 @@
     const preview = $("collectionFanartPreview");
     preview.src = meta.fanart || "";
     preview.classList.toggle("hidden", !meta.fanart);
+    preview.onerror = () => preview.classList.add("hidden");
+    preview.onload = () => preview.classList.remove("hidden");
     renderCollectionManager();
   }
 
@@ -261,9 +263,20 @@
       $("collectionName").focus();
       return;
     }
+    const fanartValue = $("collectionFanartUrl").value.trim();
+    if (fanartValue) {
+      let parsedFanart;
+      try { parsedFanart = new URL(fanartValue, window.location.href); }
+      catch { showToast("Endereço da fanart inválido."); $("collectionFanartUrl").focus(); return; }
+      if (parsedFanart.protocol !== "https:") {
+        showToast("A fanart deve usar um endereço HTTPS.");
+        $("collectionFanartUrl").focus();
+        return;
+      }
+    }
     collectionMetadata[name] = {
       description: $("collectionDescription").value.trim().slice(0, 800),
-      fanart: $("collectionFanartUrl").value.trim()
+      fanart: fanartValue
     };
     localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
     let assigned = 0, removed = 0;
@@ -281,65 +294,6 @@
     showToast("Coleção salva: " + assigned + " associação(ões) nova(s), " + removed + " removida(s).");
   }
 
-  async function uploadCollectionFanart() {
-    const name = $("collectionName").value.trim();
-    const file = $("collectionFanartFile").files[0];
-    const token = $("githubToken").value.trim();
-    if (!name) { showToast("Informe primeiro o nome da coleção."); return; }
-    if (!file) { showToast("Selecione uma imagem de fanart."); return; }
-    if (!token) { showToast("Informe o token GitHub na área Publicar biblioteca."); return; }
-    const mimeExt = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
-    const ext = mimeExt[file.type];
-    if (!ext) { showToast("Formato não permitido. Use PNG, JPG ou WEBP."); return; }
-    if (file.size > 8 * 1024 * 1024) { showToast("A fanart deve ter no máximo 8 MB."); return; }
-    const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "colecao";
-    const filename = slug + "." + ext;
-    const path = "assets/fanarts/" + filename;
-    const apiUrl = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + path;
-    const button = $("uploadCollectionFanart");
-    button.disabled = true;
-    button.textContent = "Enviando fanart...";
-    try {
-      const headers = { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28" };
-      const existing = await fetch(apiUrl, { headers, cache: "no-store" });
-      let sha = "";
-      if (existing.ok) sha = (await existing.json()).sha || "";
-      else if (existing.status !== 404) {
-        const detail = await existing.json().catch(() => ({}));
-        throw new Error("Não foi possível consultar o arquivo (" + existing.status + "): " + (detail.message || existing.statusText));
-      }
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      let binary = "";
-      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-      }
-      const body = { message: "Adiciona fanart da coleção " + name, content: btoa(binary) };
-      if (sha) body.sha = sha;
-      const saved = await fetch(apiUrl, {
-        method: "PUT",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-      const result = await saved.json().catch(() => ({}));
-      if (!saved.ok) throw new Error("GitHub recusou o envio (" + saved.status + "): " + (result.message || saved.statusText));
-      const imageUrl = "./" + path;
-      $("collectionFanartUrl").value = imageUrl;
-      $("collectionFanartPreview").src = imageUrl;
-      $("collectionFanartPreview").classList.remove("hidden");
-      collectionMetadata[name] = {
-        description: $("collectionDescription").value.trim().slice(0, 800),
-        fanart: imageUrl
-      };
-      localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
-      showToast("Fanart publicada em " + path + ". Salve a coleção para concluir.");
-    } catch (error) {
-      showToast("Falha ao enviar fanart: " + (error.message || error));
-    } finally {
-      button.disabled = false;
-      button.textContent = "Enviar fanart ao GitHub";
-    }
-  }
 
   function clearCollectionAssignments() {
     const name = $("collectionName").value.trim();
@@ -1203,7 +1157,13 @@
   });
 
   $("collectionName").addEventListener("change", loadCollectionSelection);
-  $("uploadCollectionFanart").addEventListener("click", uploadCollectionFanart);
+  $("collectionFanartUrl").addEventListener("input", () => {
+    const preview = $("collectionFanartPreview");
+    const value = $("collectionFanartUrl").value.trim();
+    preview.classList.toggle("hidden", !value);
+    if (value) preview.src = value;
+    else preview.removeAttribute("src");
+  });
   $("collectionSearch").addEventListener("input", () => {
     $("collectionFilmList").querySelectorAll("[data-collection-video]").forEach(input => {
       if (input.checked) collectionSelectedIds.add(input.dataset.collectionVideo);
