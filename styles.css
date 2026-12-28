@@ -327,3 +327,28 @@ body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,
 }
 .collection-manager .admin-action-status{display:block;margin:4px 0 0;min-height:44px;font-size:13px}
 .collection-manager .admin-action-status.hidden{display:none!important}
+
+
+/* Redimensionamento da fanart da coleção: proporção mais compacta */
+body.collection-standalone .collection-hero{
+  height:75svh!important;
+  min-height:0!important;
+}
+body.collection-standalone .collection-hero-copy{
+  bottom:clamp(90px,12svh,135px)!important;
+}
+body.collection-standalone .collection-posters-section{
+  margin-top:-12svh!important;
+}
+@media(max-width:650px){
+  body.collection-standalone .collection-hero{
+    height:62svh!important;
+    min-height:0!important;
+  }
+  body.collection-standalone .collection-hero-copy{
+    bottom:clamp(82px,11svh,112px)!important;
+  }
+  body.collection-standalone .collection-posters-section{
+    margin-top:-11svh!important;
+  }
+}
