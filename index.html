@@ -93,15 +93,11 @@
           <textarea id="collectionDescription" rows="3" maxlength="800" placeholder="Apresente esta coleção..."></textarea>
         </label>
         <div class="collection-art-editor">
-          <label class="collection-name-label">Fanart exclusiva (PNG, JPG ou WEBP · até 8 MB)
-            <input id="collectionFanartFile" type="file" accept="image/png,image/jpeg,image/webp">
-          </label>
-          <button class="button button-outline" id="uploadCollectionFanart" type="button">Enviar fanart ao GitHub</button>
-          <label class="collection-name-label">Endereço da fanart
-            <input id="collectionFanartUrl" type="url" placeholder="./assets/fanarts/nome-da-colecao.jpg">
+          <label class="collection-name-label">URL da fanart (Hostinger ou outro endereço HTTPS)
+            <input id="collectionFanartUrl" type="url" placeholder="https://seu-dominio.com/imagens/fanart.jpg">
           </label>
           <img id="collectionFanartPreview" class="collection-fanart-preview hidden" alt="Prévia da fanart da coleção">
-          <p class="small-note">As imagens enviadas ficam em assets/fanarts/ no repositório do LUMITUBE. Informe o token GitHub na seção Publicar biblioteca antes de enviar.</p>
+          <p class="small-note">Cole aqui o endereço HTTPS da imagem hospedada. O LUMITUBE guarda apenas a URL no catálogo; a imagem continua hospedada no seu servidor.</p>
         </div>
         <input id="collectionSearch" class="collection-search" type="search" placeholder="Filtrar conteúdos por título, ID ou categoria..." autocomplete="off">
         <div class="collection-list-toolbar"><span id="collectionSelectedCount">0 selecionado(s)</span><span>Selecione os conteúdos</span></div>
@@ -156,6 +152,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261228k" defer></script>
+  <script src="./app.js?v=20261228l" defer></script>
 </body>
 </html>
