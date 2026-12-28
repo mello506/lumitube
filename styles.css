@@ -228,3 +228,21 @@ body.collection-standalone .collection-movie-grid .video-meta{padding:9px 2px}
  body.collection-standalone .collection-posters-section{margin-top:-78px;padding:0 13px 28px}
  body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,38vw,165px);gap:12px}
 }
+
+/* Correção definitiva: coleção em tela cheia e capas integradas */
+body.collection-standalone{overflow-x:hidden;background:#080b12}
+body.collection-standalone .page,body.collection-standalone .library-section{display:block;width:100vw!important;max-width:none!important;margin:0!important;padding:0!important}
+body.collection-standalone #collectionDetail{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body.collection-standalone .collection-hero{position:relative;width:100vw!important;height:100vh!important;min-height:680px!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;aspect-ratio:auto!important;overflow:hidden}
+body.collection-standalone .collection-hero-art,body.collection-standalone .collection-hero-placeholder{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center center!important}
+body.collection-standalone .collection-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,#05070df0 0%,#05070d99 38%,#05070d08 85%),linear-gradient(0deg,#080b12 0%,#080b1270 25%,transparent 68%)}
+body.collection-standalone .collection-hero-copy{position:absolute;left:0;bottom:clamp(115px,17vh,190px);max-width:900px;padding:clamp(24px,5vw,80px);z-index:2}
+body.collection-standalone .collection-posters-section{position:relative;z-index:4;width:100%;margin:-170px 0 0!important;padding:0 clamp(18px,4vw,64px) 42px!important;background:linear-gradient(0deg,#10131b 0%,#10131bf5 72%,#10131b00 100%)}
+body.collection-standalone .collection-movie-grid{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(145px,13vw,205px);grid-template-columns:none;max-width:1600px;margin:0 auto;gap:18px;overflow-x:auto;overflow-y:hidden;padding:0 0 18px}
+body.collection-standalone .collection-movie-grid .poster{aspect-ratio:2/3}
+body.collection-standalone .collection-posters-heading{max-width:1600px;margin:0 auto 14px}
+.admin-action-status{padding:12px 14px;margin:0 0 14px;border:1px solid #3b9b6b;background:#153b2b;color:#c9f7dc;border-radius:8px;font-size:13px;font-weight:800;line-height:1.45}
+.admin-action-status.status-error{border-color:#b85a5a;background:#421d23;color:#ffd5d5}
+.admin-dialog .toast{position:sticky;top:0;left:auto;display:none;opacity:0;transform:none;margin:0 0 14px;z-index:30}
+.admin-dialog .toast.show{display:block;opacity:1;transform:none}
+@media(max-width:650px){body.collection-standalone .collection-hero{height:100svh!important;min-height:620px!important}body.collection-standalone .collection-hero-copy{bottom:125px;padding:22px}body.collection-standalone .collection-posters-section{margin-top:-115px!important;padding:0 13px 28px!important}body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,38vw,165px);gap:12px}}
