@@ -27,6 +27,15 @@
       "url": "https://lumitube-resolver.netlify.app/4:/Um%20Lobisomem%20Americano%20em%20Londres.1981.FHD.DUAL.LEG.LS.mkv",
       "poster": "",
       "description": "Filme de teste da biblioteca compartilhada."
-    }
+    },
+{
+      "id": "teste-lumi-004",
+      "title": "300",
+      "category": "Épicos",
+      "duration": "",
+      "url": "https://lumitube-resolver.netlify.app/4:/300%20(2007).HD.DUB.mkv",
+      "poster": "",
+      "description": "Filme de teste da biblioteca compartilhada."
+    }	
   ]
 }
