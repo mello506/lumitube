@@ -857,9 +857,10 @@
         if (data && Array.isArray(data.videos)) {
           published.push(...data.videos);
           if (IS_ADMIN) {
-            const merged = new Map(published.map((video) => [String(video.id), video]));
-            localVideos.forEach((video) => merged.set(String(video.id), video));
-            localVideos = [...merged.values()];
+            // O catálogo central é a referência. Não ressuscita itens de rascunhos antigos.
+            localVideos = [...published];
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
+            renderAdminList();
           }
         }
       })
