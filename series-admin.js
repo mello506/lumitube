@@ -4,6 +4,7 @@
   const REPO = "mello506/lumitube";
   const CATALOG_PATH = "catalog_series.json";
   const DRAFT_KEY = "lumitube_series_admin_draft_v1";
+  const SEQUENCE_KEY = "lumitube_series_last_id_v1";
   const $ = (id) => document.getElementById(id);
   let publishedCatalog = {version:2,category:"SERIES",videos:[],series:[]};
   let seriesItems = [];
@@ -31,11 +32,15 @@
   }
 
   function nextSeriesId() {
-    const highest = seriesItems.reduce((max, item) => {
+    const allKnown = [...publishedCatalog.series, ...seriesItems];
+    const highestInCatalog = allKnown.reduce((max, item) => {
       const match = String(item.id || "").match(/^SRS-(\d{9})$/);
       return match ? Math.max(max, Number(match[1])) : max;
     }, 0);
-    return "SRS-" + String(highest + 1).padStart(9, "0");
+    const remembered = Number(localStorage.getItem(SEQUENCE_KEY)) || 0;
+    const next = Math.max(highestInCatalog, remembered) + 1;
+    localStorage.setItem(SEQUENCE_KEY, String(next));
+    return "SRS-" + String(next).padStart(9, "0");
   }
 
   function nextSeasonNumber(item) {
