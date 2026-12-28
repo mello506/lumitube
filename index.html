@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
-  <link rel="stylesheet" href="./styles.css?v=20261228d">
+  <link rel="stylesheet" href="./styles.css?v=20261228g">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
@@ -66,43 +66,56 @@
 
   <footer class="footer"><span>LUMITUBE</span><span>Catálogo pessoal de vídeos</span></footer>
 
-  <dialog id="adminDialog" class="dialog">
-    <div class="dialog-header"><div><p class="eyebrow">GERENCIAMENTO</p><h2>Administração local</h2></div><button class="icon-button" id="adminClose" aria-label="Fechar" type="button">×</button></div>
-    <p class="notice">As alterações ficam como rascunho neste navegador até serem publicadas. Para atualizar a biblioteca de todos os usuários, informe o token pessoal do GitHub com permissão Contents: Read and write somente neste repositório. O token é usado apenas durante esta sessão e não é gravado no catálogo.</p>
-    <form id="videoForm" class="video-form">
-      <input type="hidden" id="videoId">
-      <label>Título<input id="videoTitle" required maxlength="120" placeholder="Nome do vídeo"></label>
-      <div class="form-row">
-        <label>Categoria principal
-          <select id="videoType" required>
-            <option value="FILMES">FILMES</option><option value="SERIES">SÉRIES</option>
-            <option value="NOVELAS">NOVELAS</option><option value="DESENHOS">DESENHOS</option><option value="ANIMES">ANIMES</option>
-          </select>
-        </label>
-        <label>Duração (opcional)<input id="videoDuration" maxlength="20" placeholder="1h 35min"></label>
+  <dialog id="adminDialog" class="dialog admin-dialog">
+    <div class="dialog-header"><div><p class="eyebrow">LUMITUBE · CONTROLE</p><h2>Painel administrativo</h2></div><button class="icon-button" id="adminClose" aria-label="Fechar" type="button">×</button></div>
+    <p class="notice admin-notice">O ADM trabalha por pesquisa e páginas de resultados. O acervo completo permanece nos catálogos; não é carregado inteiro na tela.</p>
+    <section class="admin-dashboard" aria-label="Resumo da biblioteca">
+      <article class="admin-stat"><span>ACERVO TOTAL</span><strong id="adminTotal">0</strong><small>conteúdos cadastrados</small></article>
+      <article class="admin-stat"><span>FILMES</span><strong id="adminFilmsTotal">0</strong><small>no catálogo</small></article>
+      <article class="admin-stat"><span>SÉRIES E OUTROS</span><strong id="adminSeriesTotal">0</strong><small>no catálogo</small></article>
+      <article class="admin-stat admin-stat-accent"><span>DESTAQUES</span><strong id="adminHighlightsTotal">0</strong><small>na página inicial</small></article>
+    </section>
+    <section class="admin-section admin-feature-section">
+      <div class="admin-section-heading"><div><p class="eyebrow">PÁGINA INICIAL</p><h3>Destaques selecionados</h3></div><span id="adminHighlightSummary" class="admin-summary-count">Filmes: 0/10 · Séries e outros: 0/10</span></div>
+      <div id="adminHighlights" class="admin-highlights"><span class="small-note">Nenhum destaque selecionado.</span></div>
+      <p class="small-note">Use a estrela nos resultados para marcar ou desmarcar. Limite: 10 filmes e 10 conteúdos de séries/outros.</p>
+    </section>
+    <section class="admin-section">
+      <div class="admin-section-heading"><div><p class="eyebrow">BIBLIOTECA</p><h3>Localizar conteúdo</h3></div><span id="adminCount" class="admin-summary-count">0</span></div>
+      <div class="admin-search-row">
+        <input id="adminSearch" type="search" placeholder="Pesquisar título, ID, coleção ou gênero..." autocomplete="off">
+        <select id="adminFilterType" aria-label="Filtrar categoria">
+          <option value="TODOS">Todas as categorias</option><option value="FILMES">Filmes</option><option value="SERIES">Séries</option><option value="NOVELAS">Novelas</option><option value="DESENHOS">Desenhos</option><option value="ANIMES">Animes</option>
+        </select>
       </div>
-      <div class="form-row">
-        <label>Coleção<input id="videoCollection" maxlength="100" placeholder="Saga, franquia ou coleção"></label>
-        <label>Gênero<input id="videoCategory" maxlength="50" placeholder="Ação, aventura, drama..."></label>
-      </div>
-      <label>Letra do índice alfabético<input id="videoLetter" maxlength="1" pattern="[A-Za-zÀ-ÿ]" placeholder="Gerada automaticamente pelo título"></label>
-      <label>Endereço do vídeo<input id="videoUrl" type="url" required placeholder="Cole o link do Google Drive ou URL do vídeo"></label>
-      <label>Endereço da capa (opcional)<input id="videoPoster" type="url" placeholder="https://..."></label>
-      <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
-      <label class="featured-toggle"><input id="videoFeatured" type="checkbox"> Exibir entre os destaques da página inicial (máximo de 10 por categoria)</label>
-      <div class="form-actions"><button class="button button-primary" type="submit" id="saveVideo">Salvar vídeo</button><button class="button button-outline" type="button" id="cancelEdit">Limpar</button></div>
-    </form>
-    <div class="form-row" style="margin-top:16px;align-items:end">
-      <label>Token GitHub do administrador<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
-      <button class="button button-primary" id="publishCatalog" type="button" onclick="document.getElementById('publishStatus').textContent='Botão acionado. Iniciando a publicação...'">Publicar biblioteca compartilhada</button>
-    </div>
-    <p id="publishStatus" class="publish-status" role="status" aria-live="assertive">Aguardando publicação.</p>
-    <div class="admin-list-heading"><h3>Filmes no catálogo de trabalho</h3><span id="adminCount">0</span></div>
-    <div id="adminList" class="admin-list"></div>
-    <div class="data-actions"><button class="button button-outline" id="exportCatalog" type="button">Exportar catálogo JSON</button><label class="button button-outline import-label">Importar catálogo JSON<input id="importCatalog" type="file" accept=".json,application/json" hidden></label></div>
-    <p class="small-note">O endereço de usuário não mostra os controles administrativos. O endereço administrativo permite preparar alterações, mas somente um token GitHub com permissão de escrita neste repositório consegue publicar a biblioteca central. Não compartilhe esse token.</p>
+      <div class="admin-list-toolbar"><span id="adminResultsInfo">Digite para localizar um conteúdo.</span><span id="adminPageInfo">Página 1 de 1</span></div>
+      <div id="adminList" class="admin-list"></div>
+      <div class="admin-pagination"><button class="button button-outline" id="adminPrev" type="button" disabled>← Anterior</button><button class="button button-outline" id="adminNext" type="button" disabled>Próxima →</button></div>
+    </section>
+    <details id="adminEditor" class="admin-section admin-collapsible">
+      <summary><span><b>Adicionar conteúdo</b><small>Cadastrar ou editar um item manualmente</small></span><span class="admin-summary-plus">＋</span></summary>
+      <form id="videoForm" class="video-form">
+        <input type="hidden" id="videoId">
+        <label>Título<input id="videoTitle" required maxlength="120" placeholder="Nome do vídeo"></label>
+        <div class="form-row"><label>Categoria principal<select id="videoType" required><option value="FILMES">FILMES</option><option value="SERIES">SÉRIES</option><option value="NOVELAS">NOVELAS</option><option value="DESENHOS">DESENHOS</option><option value="ANIMES">ANIMES</option></select></label><label>Duração (opcional)<input id="videoDuration" maxlength="20" placeholder="1h 35min"></label></div>
+        <div class="form-row"><label>Coleção<input id="videoCollection" maxlength="100" placeholder="Saga, franquia ou coleção"></label><label>Gênero<input id="videoCategory" maxlength="50" placeholder="Ação, aventura, drama..."></label></div>
+        <label>Letra do índice alfabético<input id="videoLetter" maxlength="1" pattern="[A-Za-zÀ-ÿ]" placeholder="Gerada automaticamente pelo título"></label>
+        <label>Endereço do vídeo<input id="videoUrl" type="url" required placeholder="Link fantasia ou URL do vídeo"></label>
+        <label>Endereço da capa (opcional)<input id="videoPoster" type="url" placeholder="https://..."></label>
+        <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
+        <label class="featured-toggle"><input id="videoFeatured" type="checkbox"> Incluir nos destaques da página inicial</label>
+        <div class="form-actions"><button class="button button-primary" type="submit" id="saveVideo">Salvar conteúdo</button><button class="button button-outline" type="button" id="cancelEdit">Limpar formulário</button></div>
+      </form>
+    </details>
+    <details class="admin-section admin-collapsible">
+      <summary><span><b>Publicar biblioteca</b><small>Enviar os cinco catálogos para o GitHub</small></span><span class="admin-summary-plus">＋</span></summary>
+      <div class="admin-publish-panel"><label>Token GitHub do administrador<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label><button class="button button-primary" id="publishCatalog" type="button">Publicar catálogos compartilhados</button><p id="publishStatus" class="publish-status" role="status" aria-live="assertive">Aguardando publicação.</p><p class="small-note">O token é usado somente durante a publicação e não é gravado nos catálogos. Não compartilhe esse token.</p></div>
+    </details>
+    <details class="admin-section admin-collapsible">
+      <summary><span><b>Importar ou exportar</b><small>Operações com arquivos JSON</small></span><span class="admin-summary-plus">＋</span></summary>
+      <div class="data-actions"><button class="button button-outline" id="exportCatalog" type="button">Exportar catálogo JSON</button><label class="button button-outline import-label">Importar catálogo JSON<input id="importCatalog" type="file" accept=".json,application/json" hidden></label></div>
+    </details>
   </dialog>
-
   <dialog id="playerDialog" class="dialog player-dialog">
     <div class="dialog-header"><div><p class="eyebrow">REPRODUZINDO</p><h2 id="playerTitle">Vídeo</h2></div><button class="icon-button" id="playerClose" aria-label="Fechar" type="button">×</button></div>
     <div id="playerHost" class="player-host"></div>
@@ -111,6 +124,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261228f" defer></script>
+  <script src="./app.js?v=20261228g" defer></script>
 </body>
 </html>
