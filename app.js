@@ -337,7 +337,7 @@
     }).join("") : '<p class="small-note admin-no-results">Nenhum conteúdo encontrado.</p>';
     $("collectionSelectedCount").textContent = collectionSelectedIds.size + " selecionado(s) · " + items.length + " conteúdo(s) exibido(s)";
     $("saveCollection").disabled = !name;
-    $("clearCollection").disabled = !name || !localVideos.some(video => video.collection === name);
+    $("clearCollection").disabled = !name || !allItems.some(video => video.collection === name);
   }
 
   function loadCollectionSelection() {
@@ -1218,6 +1218,7 @@
     }
     const failed=results.filter(r=>r.status==="rejected");if(failed.length)console.warn("LUMITUBE: catálogos não carregados.",failed);
     await Promise.all([mapTask,collectionTask,seriesTask]);
+    if (IS_ADMIN) renderCollectionManager();
   }
 
   $("videoForm").addEventListener("submit", (event) => {
