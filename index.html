@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="LUMITUBE — biblioteca compartilhada de vídeos.">
   <title>LUMITUBE</title>
-  <link rel="stylesheet" href="./styles.css?v=20261228g">
+  <link rel="stylesheet" href="./styles.css?v=20261228h">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@5.4.0/dist/controls.css">
 </head>
 <body>
@@ -80,6 +80,23 @@
       <div id="adminHighlights" class="admin-highlights"><span class="small-note">Nenhum destaque selecionado.</span></div>
       <p class="small-note">Use a estrela nos resultados para marcar ou desmarcar. Limite: 10 filmes e 10 conteúdos de séries/outros.</p>
     </section>
+    <details class="admin-section admin-collapsible" id="adminCollections">
+      <summary><span><b>Gerenciar coleções</b><small>Criar coleções e associar vários conteúdos de uma só vez</small></span><span class="admin-summary-plus">＋</span></summary>
+      <div class="collection-manager">
+        <label class="collection-name-label">Nome da coleção
+          <input id="collectionName" type="text" list="collectionNames" maxlength="100" placeholder="Ex.: Jurassic Park, 007, Máfia...">
+          <datalist id="collectionNames"></datalist>
+        </label>
+        <p class="small-note">Digite um nome novo ou escolha uma coleção existente. Marque os conteúdos que farão parte dela. Um conteúdo pode pertencer a uma coleção por vez.</p>
+        <input id="collectionSearch" class="collection-search" type="search" placeholder="Filtrar conteúdos por título, ID ou categoria..." autocomplete="off">
+        <div class="collection-list-toolbar"><span id="collectionSelectedCount">0 selecionado(s)</span><span>Selecione os conteúdos</span></div>
+        <div id="collectionFilmList" class="collection-film-list"><p class="small-note">Carregando conteúdos...</p></div>
+        <div class="form-actions collection-actions">
+          <button class="button button-primary" id="saveCollection" type="button" disabled>Salvar coleção</button>
+          <button class="button button-outline button-delete" id="clearCollection" type="button" disabled>Desvincular todos</button>
+        </div>
+      </div>
+    </details>
     <section class="admin-section">
       <div class="admin-section-heading"><div><p class="eyebrow">BIBLIOTECA</p><h3>Localizar conteúdo</h3></div><span id="adminCount" class="admin-summary-count">0</span></div>
       <div class="admin-search-row">
@@ -124,6 +141,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261228i" defer></script>
+  <script src="./app.js?v=20261228j" defer></script>
 </body>
 </html>
