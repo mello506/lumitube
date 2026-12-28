@@ -26,6 +26,13 @@
     if (!/^[A-Z]$/.test(item.letter)) item.letter = "#";
     return item;
   }
+  function displayVideoTitle(video) {
+    const title = String(video && video.title || "").trim();
+    const year = String(video && (video.year || video.ano) || "").trim();
+    if (!/^\d{4}$/.test(year) || new RegExp("(?:^|\\D)" + year + "(?:$|\\D)").test(title)) return title;
+    return title + " (" + year + ")";
+  }
+
   function currentType() { return activeMain === "FILMES" ? "FILMES" : activeSeriesType; }
 
   function loadDraftVideos() {
@@ -69,7 +76,7 @@
     const searching=Boolean(query);
     let videos=[];
     if(searching) {
-      videos=pool.filter(v=>[v.title,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
+      videos=pool.filter(v=>[v.title,v.year,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
     } else if(activeView==="results" && activeValue) {
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
@@ -78,7 +85,7 @@
     $("videoGrid").innerHTML=videos.map(v=>{
       const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
       const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
-      return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
+      return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
     }).join("");
     $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0);
     $("selectionView").classList.toggle("hidden",showResults || activeView==="home");
@@ -108,8 +115,8 @@
     const card=v=>{
       const poster=v.poster
         ? '<img src="'+escapeHtml(v.poster)+'" alt="'+escapeHtml(v.title)+'" loading="lazy" onerror="this.remove()">'
-        : '<div class="featured-poster-placeholder"><span>▶</span><strong>'+escapeHtml(v.title)+'</strong></div>';
-      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3></div></article>';
+        : '<div class="featured-poster-placeholder"><span>▶</span><strong>'+escapeHtml(displayVideoTitle(v))+'</strong></div>';
+      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3></div></article>';
     };
     $("featuredMovies").innerHTML=movies.map(card).join("");
     $("featuredSeries").innerHTML=series.map(card).join("");
@@ -153,7 +160,7 @@
     const type = $("adminFilterType")?.value || "TODOS";
     const filtered = localVideos.map(normalizeVideo)
       .filter(video => type === "TODOS" || video.type === type)
-      .filter(video => !query || [video.title,video.id,video.collection,video.genre].join(" ").toLocaleLowerCase("pt-BR").includes(query))
+      .filter(video => !query || [video.title,video.year,video.id,video.collection,video.genre].join(" ").toLocaleLowerCase("pt-BR").includes(query))
       .sort((a,b) => a.title.localeCompare(b.title,"pt-BR"));
     const totalPages=Math.max(1,Math.ceil(filtered.length/ADMIN_PAGE_SIZE));
     adminPage=Math.min(adminPage,totalPages-1);
@@ -173,10 +180,10 @@
     $("adminPrev").disabled=adminPage===0;
     $("adminNext").disabled=adminPage>=totalPages-1;
     $("adminHighlights").innerHTML=localVideos.filter(v=>v.featured).sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"))
-      .map(v=>'<span class="admin-highlight-chip">'+escapeHtml(v.title)+'<button type="button" data-feature="'+escapeHtml(v.id)+'" aria-label="Remover destaque">×</button></span>').join("")
+      .map(v=>'<span class="admin-highlight-chip">'+escapeHtml(displayVideoTitle(v))+'<button type="button" data-feature="'+escapeHtml(v.id)+'" aria-label="Remover destaque">×</button></span>').join("")
       ||'<span class="small-note">Nenhum destaque selecionado.</span>';
     $("adminList").innerHTML=pageItems.length?pageItems.map(video=>
-      '<div class="admin-item"><div class="admin-item-main"><strong>'+escapeHtml(video.title)+'</strong><small>'+
+      '<div class="admin-item"><div class="admin-item-main"><strong>'+escapeHtml(displayVideoTitle(video))+'</strong><small>'+
       escapeHtml(video.id+" · "+video.type+" · "+(video.genre||"Sem gênero"))+'</small></div><div class="admin-item-actions">'+
       '<button class="button '+(video.featured?'button-featured':'button-outline')+'" data-feature="'+escapeHtml(video.id)+'">'+(video.featured?'★ Destaque':'☆ Destacar')+'</button>'+
       '<button class="button button-outline" data-edit="'+escapeHtml(video.id)+'">Editar</button>'+
@@ -674,7 +681,7 @@
     if (!video) return;
 
     const requestId = ++playerRequestId;
-    $("playerTitle").textContent = video.title;
+    $("playerTitle").textContent = displayVideoTitle(video);
     $("playerDescription").textContent = video.description || "";
     const source = playerSource(video.url, video);
     const host = $("playerHost");
