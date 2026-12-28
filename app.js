@@ -99,19 +99,22 @@
     section.classList.toggle("hidden",!show);
     if(!show)return;
     const videos=allVideos().map(normalizeVideo);
-    const movies=videos.filter(v=>v.type==="FILMES"&&v.featured).slice(0,10);
-    const series=videos.filter(v=>v.type!=="FILMES"&&v.featured).slice(0,10);
+    const pick=items=>{
+      const selected=items.filter(v=>v.featured);
+      return (selected.length?selected:items).slice(0,10);
+    };
+    const movies=pick(videos.filter(v=>v.type==="FILMES"));
+    const series=pick(videos.filter(v=>v.type!=="FILMES"));
     const card=v=>{
-      const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
-      const typeLabel=v.type==="SERIES"?"Série":v.type==="NOVELAS"?"Novela":v.type==="DESENHOS"?"Desenho":v.type==="ANIMES"?"Anime":"Filme";
-      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+typeLabel+'</p></div></article>';
+      const poster=v.poster
+        ? '<img src="'+escapeHtml(v.poster)+'" alt="'+escapeHtml(v.title)+'" loading="lazy" onerror="this.remove()">'
+        : '<div class="featured-poster-placeholder"><span>▶</span><strong>'+escapeHtml(v.title)+'</strong></div>';
+      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3></div></article>';
     };
     $("featuredMovies").innerHTML=movies.map(card).join("");
     $("featuredSeries").innerHTML=series.map(card).join("");
     $("featuredMoviesRow").classList.toggle("hidden",movies.length===0);
     $("featuredSeriesRow").classList.toggle("hidden",series.length===0);
-    $("featuredMoviesCount").textContent=movies.length+"/10";
-    $("featuredSeriesCount").textContent=series.length+"/10";
     section.classList.toggle("hidden",movies.length===0&&series.length===0);
   }
 
@@ -938,12 +941,7 @@
 
   $("featuredHome").addEventListener("click",event=>{
     const card=event.target.closest("[data-play]");
-    const arrow=event.target.closest("[data-rail]");
-    if(card){playVideo(card.dataset.play);return;}
-    if(arrow){
-      const track=$(arrow.dataset.rail);
-      track.scrollBy({left:Number(arrow.dataset.direction)*Math.max(track.clientWidth*0.85,300),behavior:"smooth"});
-    }
+    if(card)playVideo(card.dataset.play);
   });
 
   $("videoGrid").addEventListener("click", (event) => {
