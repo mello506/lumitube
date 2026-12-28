@@ -81,7 +81,7 @@
       return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
     }).join("");
     $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0);
-    $("selectionView").classList.toggle("hidden",showResults);
+    $("selectionView").classList.toggle("hidden",showResults || activeView==="home");
     $("resultsToolbar").classList.toggle("hidden",!showResults);
     $("emptyState").classList.toggle("hidden",!showResults||videos.length>0);
     $("resultCount").textContent=showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
