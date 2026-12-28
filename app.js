@@ -17,6 +17,7 @@
   const published = [];
   let publishedSeries = [];
   let activeSeasonNumber = 1;
+  let activeCollectionSeriesId = "";
   let localVideos = (IS_ADMIN || IS_COLLECTION_TAB) ? loadDraftVideos() : [];
   let activeMain = IS_COLLECTION_TAB && COLLECTION_TAB_TYPE !== "FILMES" ? "SERIES" : "FILMES", activeSeriesType = CONTENT_TYPES.includes(COLLECTION_TAB_TYPE) && COLLECTION_TAB_TYPE !== "FILMES" ? COLLECTION_TAB_TYPE : "SERIES", activeMode = IS_COLLECTION_TAB ? "collection" : "", activeValue = COLLECTION_TAB_NAME, activeView = IS_COLLECTION_TAB ? "results" : "home";
   let toastTimer;
@@ -112,11 +113,12 @@
   }
 
   function collectionMovieCard(video) {
-    const poster = video.poster
-      ? '<img src="' + escapeHtml(video.poster) + '" alt="" loading="lazy" onerror="this.remove()">'
-      : '<span class="poster-fallback">▶</span>';
-    return '<article class="video-card" data-play="' + escapeHtml(video.id) + '"><div class="poster">' + poster + '<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>' + escapeHtml(displayVideoTitle(video)) + '</h3></div></article>';
+    const poster=video.poster?'<img src="'+escapeHtml(video.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
+    if(video.type==="SERIES")return '<article class="video-card series-catalog-card" data-open-series="'+escapeHtml(video.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>›</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(video))+'</h3><p>Série</p></div></article>';
+    return '<article class="video-card" data-play="'+escapeHtml(video.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(video))+'</h3></div></article>';
   }
+  function publishedSeriesVideos(){return publishedSeries.map(item=>normalizeVideo({id:item.id,title:item.title,year:item.year,poster:item.poster,genre:item.genres,description:item.description,type:"SERIES",collection:item.collection||""}));}
+  function allCollectionItems(){return [...allVideos().map(normalizeVideo),...publishedSeriesVideos()];}
 
   function renderCollectionDetail(videos, name) {
     const meta = collectionMetaFor(name);
@@ -126,9 +128,10 @@
     const description = meta.description
       ? '<p>' + escapeHtml(meta.description) + '</p>'
       : '<p>Explore os filmes desta coleção.</p>';
-    const back = '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-close-collection>← Voltar ao LUMITUBE</button></div>';
-    const cards = videos.map(collectionMovieCard).join("");
-    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2></div><div class="collection-movie-grid">' + cards + '</div></section>';
+    const back='<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-close-collection>← Voltar ao LUMITUBE</button></div>';
+    const cards=videos.map(collectionMovieCard).join("");
+    const count=videos.length+(videos.length===1?" conteúdo":" conteúdos");
+    return back+'<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO</span><h2>'+escapeHtml(name)+'</h2>'+description+'<span class="collection-film-count">'+count+'</span></div></section><section class="collection-posters-section" aria-label="Conteúdos da coleção"><div class="collection-posters-heading"><h2>Conteúdos da coleção</h2></div><div class="collection-movie-grid">'+cards+'</div></section>';
   }
 
   function renderSeriesDetail(series) {
@@ -143,7 +146,8 @@
     const seasonOptions=seasons.map(item=>'<option value="'+Number(item.number)+'" '+(Number(item.number)===Number(season?.number)?'selected':'')+'>Temporada T'+String(item.number).padStart(2,"0")+'</option>').join("");
     const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
     const cards=episodes.map(episode=>'<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><span class="series-episode-number">E'+String(episode.number).padStart(2,"0")+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>').join("");
-    return '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-back-series>← Voltar às séries</button></div>'+
+    const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar às séries</button>';
+    return '<div class="collection-page-toolbar">'+back+'</div>'+
       '<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">SÉRIE</span><h2>'+escapeHtml(series.title)+'</h2>'+description+'<span class="collection-film-count">'+episodeCount+(episodeCount===1?' episódio':' episódios')+'</span></div></section>'+
       '<section class="collection-posters-section series-episodes-section"><div class="series-season-picker"><h2>Temporadas e episódios</h2><select id="publicSeriesSeason" aria-label="Selecionar temporada" '+(seasons.length?'':'disabled')+'>'+ (seasonOptions||'<option>Sem temporadas</option>')+'</select></div>'+
       '<div class="series-public-episodes">'+(cards||'<p class="selection-empty">Esta temporada ainda não possui episódios cadastrados.</p>')+'</div></section>';
@@ -168,9 +172,8 @@
     const query = IS_COLLECTION_TAB ? "" : $("searchInput").value.trim().toLocaleLowerCase("pt-BR");
     const type=currentType();
     const seriesMode=activeMain==="SERIES" && activeSeriesType==="SERIES";
-    const pool=seriesMode
-      ? publishedSeries.map(item=>normalizeVideo({id:item.id,title:item.title,year:item.year,poster:item.poster,genre:item.genres,description:item.description,type:"SERIES"}))
-      : allVideos().map(normalizeVideo).filter(v=>v.type===type);
+    const pool=seriesMode?publishedSeriesVideos():allVideos().map(normalizeVideo).filter(v=>v.type===type);
+    const collectionItems=activeMode==="collection"&&activeValue?allCollectionItems().filter(item=>item.collection===activeValue):[];
     const searching=Boolean(query);
     let videos=[];
     if(searching) {
@@ -178,11 +181,10 @@
     } else if(activeView==="results" && activeValue && activeMode!=="series") {
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
-    const selectedSeries=seriesMode && activeMode==="series" && activeView==="results"
-      ? publishedSeries.find(item=>String(item.id)===String(activeValue)) : null;
+    const selectedSeries=activeCollectionSeriesId?publishedSeries.find(item=>String(item.id)===String(activeCollectionSeriesId)):(seriesMode&&activeMode==="series"&&activeView==="results"?publishedSeries.find(item=>String(item.id)===String(activeValue)):null);
     const showResults=searching || (activeView==="results" && !selectedSeries);
-    const showCollectionDetail=!searching && activeMode==="collection" && activeView==="results";
-    const showSeriesDetail=Boolean(selectedSeries) && !searching;
+    const showCollectionDetail=!searching&&activeMode==="collection"&&activeView==="results"&&!activeCollectionSeriesId;
+    const showSeriesDetail=Boolean(selectedSeries)&&!searching;
     renderFeaturedHome(!searching && activeView==="home");
     $("videoGrid").innerHTML=seriesMode
       ? videos.map(v=>{
@@ -196,14 +198,14 @@
           return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
         }).join("");
     $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0||showCollectionDetail||showSeriesDetail);
-    $("collectionDetail").innerHTML=showSeriesDetail?renderSeriesDetail(selectedSeries):showCollectionDetail?renderCollectionDetail(videos,activeValue):"";
+    $("collectionDetail").innerHTML=showSeriesDetail?renderSeriesDetail(selectedSeries):showCollectionDetail?renderCollectionDetail(collectionItems,activeValue):"";
     $("collectionDetail").classList.toggle("hidden",!showCollectionDetail&&!showSeriesDetail);
     $("selectionView").classList.toggle("hidden",showResults || showSeriesDetail || activeView==="home");
     $("resultsToolbar").classList.toggle("hidden",!showResults);
-    $("emptyState").classList.toggle("hidden",!showResults||videos.length>0);
+    $("emptyState").classList.toggle("hidden",!showResults||(showCollectionDetail?collectionItems.length>0:videos.length>0));
     $("resultCount").textContent=showSeriesDetail
       ? (selectedSeries.seasons||[]).reduce((n,season)=>n+(season.episodes||[]).length,0)+" episódios"
-      : showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
+      : showCollectionDetail?collectionItems.length+(collectionItems.length===1?" conteúdo":" conteúdos"):showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
     const hasCatalog=seriesMode?publishedSeries.length>0:allVideos().length>0;
     $("emptyState").querySelector("h3").textContent=hasCatalog?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
     $("emptyState").querySelector("p").textContent=hasCatalog?"Não há resultados para esta seleção.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
@@ -254,13 +256,14 @@
       view.classList.add("hidden");
       return;
     }
-    const source=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):pool.map(v=>v.letter);
+    const navigationPool=activeMode==="collection"?allCollectionItems():pool;
+    const source=activeMode==="collection"?navigationPool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):pool.map(v=>v.letter);
     const options=[...new Set(source.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
     const title=activeMode==="collection"?"Escolha uma coleção":activeMode==="genre"?"Escolha um gênero":"Escolha uma letra";
     const choices=activeMode==="collection"
       ? '<div class="collection-choice-grid">'+options.map(name=>{
           const meta=collectionMetaFor(name);
-          const count=pool.filter(video=>video.collection===name).length;
+          const count=navigationPool.filter(video=>video.collection===name).length;
           const image=meta.fanart?'<img src="'+escapeHtml(meta.fanart)+'" alt="" loading="lazy" onerror="this.remove()">':'';
           return '<button class="collection-choice-card" type="button" data-value="'+escapeHtml(name)+'">'+image+'<span class="collection-choice-shade"></span><strong>'+escapeHtml(name)+'</strong><small>'+count+(count===1?' filme':' filmes')+'</small></button>';
         }).join("")+'</div>'
@@ -314,17 +317,19 @@
 
 
   let collectionSelectedIds = new Set();
+  const SERIES_DRAFT_KEY="lumitube_series_admin_draft_v1";
+  function loadSeriesDraftForCollections(){try{const draft=JSON.parse(localStorage.getItem(SERIES_DRAFT_KEY)||"null");return Array.isArray(draft)?draft:publishedSeries;}catch{return publishedSeries;}}
+  function saveSeriesDraftFromCollections(items){localStorage.setItem(SERIES_DRAFT_KEY,JSON.stringify(items));}
 
   function renderCollectionManager() {
     if (!IS_ADMIN || !$("collectionFilmList")) return;
     const name = $("collectionName").value.trim();
     const query = $("collectionSearch").value.trim().toLocaleLowerCase("pt-BR");
-    const names = [...new Set(localVideos.map(v => String(v.collection || "").trim()).filter(Boolean))]
-      .sort((x,y) => x.localeCompare(y,"pt-BR"));
-    $("collectionNames").innerHTML = names.map(value => '<option value="' + escapeHtml(value) + '"></option>').join("");
-    const items = localVideos.map(normalizeVideo)
-      .filter(video => !query || [video.title,video.year,video.id,video.type,video.collection].join(" ").toLocaleLowerCase("pt-BR").includes(query))
-      .sort((a,b) => a.title.localeCompare(b.title,"pt-BR"));
+    const seriesItems=loadSeriesDraftForCollections();
+    const allItems=[...localVideos.map(normalizeVideo),...seriesItems.map(item=>normalizeVideo({id:item.id,title:item.title,year:item.year,poster:item.poster,genre:item.genres,type:"SERIES",collection:item.collection||""}))];
+    const names=[...new Set(allItems.map(v=>String(v.collection||"").trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
+    $("collectionNames").innerHTML=names.map(value=>'<option value="'+escapeHtml(value)+'"></option>').join("");
+    const items=allItems.filter(video=>!query||[video.title,video.year,video.id,video.type,video.collection].join(" ").toLocaleLowerCase("pt-BR").includes(query)).sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"));
     $("collectionFilmList").innerHTML = items.length ? items.map(video => {
       const checked = collectionSelectedIds.has(video.id);
       const current = video.collection ? "Coleção atual: " + video.collection : "Sem coleção";
@@ -337,7 +342,8 @@
 
   function loadCollectionSelection() {
     const name = $("collectionName").value.trim();
-    collectionSelectedIds = new Set(localVideos.filter(video => video.collection === name && name).map(video => video.id));
+    const seriesItems=loadSeriesDraftForCollections();
+    collectionSelectedIds=new Set([...localVideos.filter(video=>video.collection===name&&name).map(video=>video.id),...seriesItems.filter(series=>series.collection===name&&name).map(series=>series.id)]);
     const meta = collectionMetaFor(name);
     $("collectionDescription").value = meta.description || "";
     $("collectionFanartUrl").value = meta.fanart || "";
@@ -372,16 +378,11 @@
       fanart: fanartValue
     };
     localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
-    let assigned = 0, removed = 0;
-    localVideos.forEach(video => {
-      if (collectionSelectedIds.has(video.id)) {
-        if (video.collection !== name) assigned++;
-        video.collection = name;
-      } else if (video.collection === name) {
-        video.collection = "";
-        removed++;
-      }
-    });
+    let assigned=0,removed=0;
+    localVideos.forEach(video=>{if(collectionSelectedIds.has(video.id)){if(video.collection!==name)assigned++;video.collection=name;}else if(video.collection===name){video.collection="";removed++;}});
+    const seriesItems=loadSeriesDraftForCollections();
+    seriesItems.forEach(series=>{if(collectionSelectedIds.has(series.id)){if(series.collection!==name)assigned++;series.collection=name;}else if(series.collection===name){series.collection="";removed++;}});
+    saveSeriesDraftFromCollections(seriesItems);
     saveLocalVideos();
     loadCollectionSelection();
     showToast("SUCESSO: coleção \"" + name + "\" salva. " + collectionSelectedIds.size + " conteúdo(s) vinculado(s); " + assigned + " novo(s) e " + removed + " removido(s).");
@@ -391,13 +392,11 @@
   function clearCollectionAssignments() {
     const name = $("collectionName").value.trim();
     if (!name) return;
-    let removed = 0;
-    localVideos.forEach(video => {
-      if (video.collection === name) {
-        video.collection = "";
-        removed++;
-      }
-    });
+    let removed=0;
+    localVideos.forEach(video=>{if(video.collection===name){video.collection="";removed++;}});
+    const seriesItems=loadSeriesDraftForCollections();
+    seriesItems.forEach(series=>{if(series.collection===name){series.collection="";removed++;}});
+    saveSeriesDraftFromCollections(seriesItems);
     collectionSelectedIds.clear();
     saveLocalVideos();
     renderCollectionManager();
@@ -1328,6 +1327,10 @@
   $("collectionDetail").addEventListener("click", event => {
     const episode=event.target.closest("[data-series-episode]");
     if(episode){playVideo(episode.dataset.seriesEpisode);return;}
+    const seriesCard=event.target.closest("[data-open-series]");
+    if(seriesCard){activeCollectionSeriesId=seriesCard.dataset.openSeries;activeSeasonNumber=1;render();return;}
+    const backCollection=event.target.closest("[data-back-collection-series]");
+    if(backCollection){activeCollectionSeriesId="";render();return;}
     const backSeries=event.target.closest("[data-back-series]");
     if(backSeries){activeMode="";activeValue="";activeView="home";render();return;}
     const close = event.target.closest("[data-close-collection]");
