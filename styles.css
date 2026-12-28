@@ -361,3 +361,22 @@ body.collection-standalone .collection-hero-shade{
 body.collection-standalone .collection-posters-section{
   background:transparent!important;
 }
+
+
+/* Correção: remover completamente a camada sobre a fanart da coleção */
+body.collection-standalone .collection-hero-shade{
+  display:none!important;
+  opacity:0!important;
+  background:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+}
+body.collection-standalone .collection-hero-art{
+  filter:none!important;
+  -webkit-filter:none!important;
+}
+body.collection-standalone .collection-posters-section{
+  background:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
