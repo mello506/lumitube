@@ -380,3 +380,56 @@ body.collection-standalone .collection-posters-section{
   -webkit-backdrop-filter:none!important;
   backdrop-filter:none!important;
 }
+
+
+/* Coleção: fanart inteira como fundo e cartazes totalmente sobre ela */
+body.collection-standalone .collection-hero{
+  height:100svh!important;
+  min-height:100svh!important;
+  max-height:100svh!important;
+  overflow:hidden!important;
+}
+body.collection-standalone .collection-hero-art,
+body.collection-standalone .collection-hero-placeholder{
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+  object-position:center center!important;
+}
+body.collection-standalone .collection-posters-section{
+  position:relative!important;
+  z-index:4!important;
+  margin-top:-34svh!important;
+  padding:0 clamp(18px,4vw,64px) 12px!important;
+  background:transparent!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+body.collection-standalone .collection-posters-heading{
+  margin:0 auto 9px!important;
+  text-shadow:0 2px 8px #000;
+}
+body.collection-standalone .collection-movie-grid{
+  grid-auto-columns:clamp(125px,min(13vw,16svh),180px)!important;
+  gap:clamp(11px,1.25vw,18px)!important;
+  padding:0 0 5px!important;
+}
+body.collection-standalone .collection-movie-grid .poster{
+  aspect-ratio:2/3!important;
+}
+@media(max-width:650px){
+  body.collection-standalone .collection-hero{
+    height:100svh!important;
+    min-height:100svh!important;
+    max-height:100svh!important;
+  }
+  body.collection-standalone .collection-posters-section{
+    margin-top:-32svh!important;
+    padding:0 12px 8px!important;
+  }
+  body.collection-standalone .collection-movie-grid{
+    grid-auto-columns:clamp(105px,min(36vw,15svh),145px)!important;
+    gap:10px!important;
+  }
+}
