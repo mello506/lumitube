@@ -433,3 +433,45 @@ body.collection-standalone .collection-movie-grid .poster{
     gap:10px!important;
   }
 }
+
+
+/* Ajuste solicitado: textos pretos mais altos e capas menores na coleção */
+body.collection-standalone .collection-hero-copy{
+  bottom:clamp(190px,25svh,290px)!important;
+  color:#000!important;
+  text-shadow:none!important;
+}
+body.collection-standalone .collection-hero-copy h2,
+body.collection-standalone .collection-hero-copy p{
+  color:#000!important;
+  text-shadow:0 1px 1px #ffffff55!important;
+}
+body.collection-standalone .collection-film-count{
+  color:#000!important;
+  border-color:#0008!important;
+  background:#ffffff55!important;
+}
+body.collection-standalone .collection-posters-heading{
+  transform:translateY(-12px);
+  text-shadow:0 1px 3px #ffffff88!important;
+}
+body.collection-standalone .collection-posters-heading h2,
+body.collection-standalone .collection-posters-heading span{
+  color:#000!important;
+}
+body.collection-standalone .collection-movie-grid{
+  grid-auto-columns:clamp(105px,min(10vw,13svh),145px)!important;
+  gap:clamp(9px,1vw,14px)!important;
+}
+@media(max-width:650px){
+  body.collection-standalone .collection-hero-copy{
+    bottom:clamp(155px,22svh,220px)!important;
+  }
+  body.collection-standalone .collection-posters-heading{
+    transform:translateY(-8px);
+  }
+  body.collection-standalone .collection-movie-grid{
+    grid-auto-columns:clamp(88px,min(29vw,12svh),120px)!important;
+    gap:9px!important;
+  }
+}
