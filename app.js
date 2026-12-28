@@ -11,7 +11,7 @@
   const $ = (id) => document.getElementById(id);
   const published = [];
   let localVideos = IS_ADMIN ? loadDraftVideos() : [];
-  let activeMain = "FILMES", activeSeriesType = "SERIES", activeMode = "all", activeValue = "";
+  let activeMain = "FILMES", activeSeriesType = "SERIES", activeMode = "", activeValue = "", activeView = "home";
   let toastTimer;
 
   function normalizeVideo(video) {
@@ -62,44 +62,64 @@
   }
 
   function render() {
-    const query=$("searchInput").value.trim().toLocaleLowerCase("pt-BR"), type=currentType();
-    let videos=allVideos().map(normalizeVideo).filter(v=>v.type===type);
-    if(activeMode==="collection") videos=videos.filter(v=>v.collection);
-    if(activeMode==="genre") videos=videos.filter(v=>v.genre);
-    if(activeMode==="letter") videos=videos.filter(v=>v.letter);
-    if(activeValue) videos=videos.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:v.letter===activeValue);
-    videos=videos.filter(v=>!query||[v.title,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
-    $("resultCount").textContent=videos.length+(videos.length===1?" vídeo":" vídeos");
+    const query=$("searchInput").value.trim().toLocaleLowerCase("pt-BR");
+    const type=currentType();
+    const pool=allVideos().map(normalizeVideo).filter(v=>v.type===type);
+    const searching=Boolean(query);
+    let videos=[];
+    if(searching) {
+      videos=pool.filter(v=>[v.title,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
+    } else if(activeView==="results" && activeValue) {
+      videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
+    }
+    const showResults=searching||activeView==="results";
     $("videoGrid").innerHTML=videos.map(v=>{
       const poster=v.poster?'<img src="'+escapeHtml(v.poster)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="poster-fallback">▶</span>';
       const details=[v.collection,v.genre,v.duration].filter(Boolean).join(" · ");
       return '<article class="video-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(v.title)+'</h3><p>'+escapeHtml(details||type)+'</p></div></article>';
     }).join("");
-    $("emptyState").classList.toggle("hidden",videos.length>0); $("videoGrid").classList.toggle("hidden",videos.length===0);
+    $("videoGrid").classList.toggle("hidden",!showResults||videos.length===0);
+    $("selectionView").classList.toggle("hidden",showResults);
+    $("resultsToolbar").classList.toggle("hidden",!showResults);
+    $("emptyState").classList.toggle("hidden",!showResults||videos.length>0);
+    $("resultCount").textContent=showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
     $("emptyState").querySelector("h3").textContent=allVideos().length?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
-    $("emptyState").querySelector("p").textContent=allVideos().length?"Escolha outra seção ou ajuste a busca.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
-    $("emptyAdd").classList.toggle("hidden",!IS_ADMIN||videos.length>0);
-    $("libraryTitle").textContent=activeMain==="FILMES"?"Filmes":({SERIES:"Séries",NOVELAS:"Novelas",DESENHOS:"Desenhos",ANIMES:"Animes"}[activeSeriesType]);
-    renderNavigation();
+    $("emptyState").querySelector("p").textContent=allVideos().length?"Não há resultados para esta seleção.":(IS_ADMIN?"Adicione conteúdos e publique os catálogos.":"O administrador ainda não publicou conteúdos.");
+    $("emptyAdd").classList.toggle("hidden",!IS_ADMIN||!showResults||videos.length>0);
+    $("libraryTitle").textContent=searching?"Resultados da busca":(activeMain==="FILMES"?"Filmes":({SERIES:"Séries",NOVELAS:"Novelas",DESENHOS:"Desenhos",ANIMES:"Animes"}[activeSeriesType]));
+    $("selectionLabel").textContent=searching?"Busca: "+$("searchInput").value.trim():(activeMode==="letter"?"Letra ":activeMode==="genre"?"Gênero: ":"Coleção: ")+activeValue;
+    $("backToSelection").textContent=searching?"← Voltar ao catálogo":"← Voltar às opções";
+    renderNavigation(pool,searching);
   }
 
-  function renderNavigation() {
+  function renderNavigation(pool,searching) {
     document.querySelectorAll("[data-main]").forEach(b=>b.classList.toggle("active",b.dataset.main===activeMain));
-    const sub=$("subNav"), detail=$("detailNav"), valuesNav=$("valueNav");
-    if(activeMain==="FILMES") {
-      sub.innerHTML=[["all","Todos"],["collection","Coleções"],["genre","Gêneros"],["letter","A–Z"]].map(([m,l])=>'<button type="button" class="catalog-chip '+(activeMode===m?"active":"")+'" data-mode="'+m+'">'+l+'</button>').join("");
-      detail.innerHTML="";
-    } else {
+    const sub=$("subNav");
+    if(activeMain==="FILMES"){sub.innerHTML="";sub.classList.add("hidden");}
+    else {
+      sub.classList.remove("hidden");
       sub.innerHTML=[["SERIES","Séries"],["NOVELAS","Novelas"],["DESENHOS","Desenhos"],["ANIMES","Animes"]].map(([t,l])=>'<button type="button" class="catalog-chip '+(activeSeriesType===t?"active":"")+'" data-series-type="'+t+'">'+l+'</button>').join("");
-      detail.innerHTML=[["all","Todos"],["collection","Coleções"],["genre","Gêneros"],["letter","A–Z"]].map(([m,l])=>'<button type="button" class="catalog-chip '+(activeMode===m?"active":"")+'" data-mode="'+m+'">'+l+'</button>').join("");
     }
-    const pool=allVideos().map(normalizeVideo).filter(v=>v.type===currentType());
-    const list=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):activeMode==="letter"?pool.map(v=>v.letter):[];
-    const unique=[...new Set(list.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
-    valuesNav.innerHTML=unique.map(v=>'<button type="button" class="catalog-chip '+(activeValue===v?"active":"")+'" data-value="'+escapeHtml(v)+'">'+escapeHtml(v)+'</button>').join("");
+    $("detailNav").innerHTML=[["collection","Coleções"],["genre","Gêneros"],["letter","Alfabético"]].map(([m,l])=>'<button type="button" class="catalog-chip '+(activeMode===m&&activeView!=="home"?"active":"")+'" data-mode="'+m+'">'+l+'</button>').join("");
+    if(searching)return;
+    const view=$("selectionView");
+    if(activeView==="home") {
+      view.innerHTML='<div class="selection-intro"><h3>Explore '+(activeMain==="FILMES"?"filmes":"conteúdos")+' por:</h3><p>Escolha uma forma de organização para abrir as opções disponíveis.</p></div>'+
+        '<div class="selection-options">'+
+        '<button class="selection-card" type="button" data-mode="collection"><span>▤</span><strong>Coleções</strong><small>Escolha uma coleção</small></button>'+
+        '<button class="selection-card" type="button" data-mode="genre"><span>◇</span><strong>Gêneros</strong><small>Escolha um gênero</small></button>'+
+        '<button class="selection-card" type="button" data-mode="letter"><span>AZ</span><strong>Alfabético</strong><small>Escolha uma letra</small></button></div>';
+      return;
+    }
+    const source=activeMode==="collection"?pool.map(v=>v.collection):activeMode==="genre"?pool.map(v=>v.genre):pool.map(v=>v.letter);
+    const options=[...new Set(source.filter(Boolean))].sort((x,y)=>x.localeCompare(y,"pt-BR"));
+    const title=activeMode==="collection"?"Escolha uma coleção":activeMode==="genre"?"Escolha um gênero":"Escolha uma letra";
+    view.innerHTML='<div class="selection-intro"><button class="back-home" type="button" data-home>← Voltar às categorias</button><h3>'+title+'</h3><p>'+options.length+(options.length===1?" opção disponível":" opções disponíveis")+'</p></div>'+
+      (options.length?'<div class="selection-options selection-options-list">'+options.map(v=>'<button class="selection-choice" type="button" data-value="'+escapeHtml(v)+'"><strong>'+escapeHtml(v)+'</strong><span>›</span></button>').join("")+'</div>':'<div class="selection-empty">Ainda não há opções cadastradas nesta categoria.</div>');
   }
-  function selectMain(main){activeMain=main;activeMode="all";activeValue="";if(main==="SERIES")activeSeriesType="SERIES";render();}
-  function selectMode(mode){activeMode=mode;activeValue="";render();}
+
+  function selectMain(main){activeMain=main;activeMode="";activeValue="";activeView="home";if(main==="SERIES")activeSeriesType="SERIES";render();}
+  function selectMode(mode){activeMode=mode;activeValue="";activeView="chooser";render();}
 
   function renderAdminList() {
     if (!IS_ADMIN) return;
@@ -918,12 +938,21 @@
   $("searchInput").addEventListener("input", render);
   $("mainNav").addEventListener("click",e=>{const b=e.target.closest("[data-main]");if(b)selectMain(b.dataset.main);});
   $("subNav").addEventListener("click",e=>{
-    const t=e.target.closest("[data-series-type]"),m=e.target.closest("[data-mode]");
-    if(t){activeSeriesType=t.dataset.seriesType;activeMode="all";activeValue="";render();}
-    else if(m)selectMode(m.dataset.mode);
+    const t=e.target.closest("[data-series-type]");
+    if(t){activeSeriesType=t.dataset.seriesType;activeMode="";activeValue="";activeView="home";render();}
   });
   $("detailNav").addEventListener("click",e=>{const m=e.target.closest("[data-mode]");if(m)selectMode(m.dataset.mode);});
-  $("valueNav").addEventListener("click",e=>{const v=e.target.closest("[data-value]");if(v){activeValue=v.dataset.value;render();}});
+  $("selectionView").addEventListener("click",e=>{
+    const mode=e.target.closest("[data-mode]"),value=e.target.closest("[data-value]"),home=e.target.closest("[data-home]");
+    if(mode)selectMode(mode.dataset.mode);
+    else if(value){activeValue=value.dataset.value;activeView="results";render();}
+    else if(home){activeMode="";activeValue="";activeView="home";render();}
+  });
+  $("backToSelection").addEventListener("click",()=>{
+    if($("searchInput").value.trim()){$("searchInput").value="";activeView="home";activeMode="";activeValue="";}
+    else activeView="chooser";
+    render();
+  });
   $("videoTitle").addEventListener("input",()=>{if(!$("videoLetter").value.trim())$("videoLetter").value=$("videoTitle").value.trim().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").charAt(0).toUpperCase();});
 
   loadPublishedCatalog().then(render);
