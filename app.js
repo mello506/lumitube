@@ -49,6 +49,7 @@
     localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
     render();
     renderAdminList();
+    renderCollectionManager();
   }
 
   function allVideos() {
@@ -189,6 +190,73 @@
       '<button class="button button-outline" data-edit="'+escapeHtml(video.id)+'">Editar</button>'+
       '<button class="button button-outline button-delete" data-delete="'+escapeHtml(video.id)+'">Excluir</button></div></div>'
     ).join(""):'<p class="small-note admin-no-results">Nenhum conteúdo corresponde à pesquisa.</p>';
+  }
+
+
+  let collectionSelectedIds = new Set();
+
+  function renderCollectionManager() {
+    if (!IS_ADMIN || !$("collectionFilmList")) return;
+    const name = $("collectionName").value.trim();
+    const query = $("collectionSearch").value.trim().toLocaleLowerCase("pt-BR");
+    const names = [...new Set(localVideos.map(v => String(v.collection || "").trim()).filter(Boolean))]
+      .sort((x,y) => x.localeCompare(y,"pt-BR"));
+    $("collectionNames").innerHTML = names.map(value => '<option value="' + escapeHtml(value) + '"></option>').join("");
+    const items = localVideos.map(normalizeVideo)
+      .filter(video => !query || [video.title,video.year,video.id,video.type,video.collection].join(" ").toLocaleLowerCase("pt-BR").includes(query))
+      .sort((a,b) => a.title.localeCompare(b.title,"pt-BR"));
+    $("collectionFilmList").innerHTML = items.length ? items.map(video => {
+      const checked = collectionSelectedIds.has(video.id);
+      const current = video.collection ? "Coleção atual: " + video.collection : "Sem coleção";
+      return '<label class="collection-assignment"><input type="checkbox" data-collection-video="' + escapeHtml(video.id) + '"' + (checked ? ' checked' : '') + '><span><strong>' + escapeHtml(displayVideoTitle(video)) + '</strong><small>' + escapeHtml(video.type + " · " + current) + '</small></span></label>';
+    }).join("") : '<p class="small-note admin-no-results">Nenhum conteúdo encontrado.</p>';
+    $("collectionSelectedCount").textContent = collectionSelectedIds.size + " selecionado(s) · " + items.length + " conteúdo(s) exibido(s)";
+    $("saveCollection").disabled = !name;
+    $("clearCollection").disabled = !name || !localVideos.some(video => video.collection === name);
+  }
+
+  function loadCollectionSelection() {
+    const name = $("collectionName").value.trim();
+    collectionSelectedIds = new Set(localVideos.filter(video => video.collection === name && name).map(video => video.id));
+    renderCollectionManager();
+  }
+
+  function saveCollectionAssignments() {
+    const name = $("collectionName").value.trim();
+    if (!name) {
+      showToast("Informe o nome da coleção.");
+      $("collectionName").focus();
+      return;
+    }
+    let assigned = 0, removed = 0;
+    localVideos.forEach(video => {
+      if (collectionSelectedIds.has(video.id)) {
+        if (video.collection !== name) assigned++;
+        video.collection = name;
+      } else if (video.collection === name) {
+        video.collection = "";
+        removed++;
+      }
+    });
+    saveLocalVideos();
+    loadCollectionSelection();
+    showToast("Coleção salva: " + assigned + " associação(ões) nova(s), " + removed + " removida(s).");
+  }
+
+  function clearCollectionAssignments() {
+    const name = $("collectionName").value.trim();
+    if (!name) return;
+    let removed = 0;
+    localVideos.forEach(video => {
+      if (video.collection === name) {
+        video.collection = "";
+        removed++;
+      }
+    });
+    collectionSelectedIds.clear();
+    saveLocalVideos();
+    renderCollectionManager();
+    showToast(removed + " conteúdo(s) retirado(s) da coleção.");
   }
 
   function resetForm() {
@@ -922,6 +990,7 @@
       if(localStorage.getItem(DRAFT_SYNC_KEY)!=="1"){localVideos=[...published];localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(localVideos));localStorage.setItem(DRAFT_SYNC_KEY,"1");}
       else localVideos=localVideos.map(normalizeVideo);
       renderAdminList();
+      renderCollectionManager();
     }
     const failed=results.filter(r=>r.status==="rejected");if(failed.length)console.warn("LUMITUBE: catálogos não carregados.",failed);
     await mapTask;
@@ -988,6 +1057,26 @@
     const feature=event.target.closest("[data-feature]");
     if(feature)toggleFeatured(feature.dataset.feature);
   });
+
+  $("collectionName").addEventListener("change", loadCollectionSelection);
+  $("collectionSearch").addEventListener("input", () => {
+    $("collectionFilmList").querySelectorAll("[data-collection-video]").forEach(input => {
+      if (input.checked) collectionSelectedIds.add(input.dataset.collectionVideo);
+      else collectionSelectedIds.delete(input.dataset.collectionVideo);
+    });
+    renderCollectionManager();
+  });
+  $("collectionFilmList").addEventListener("change", event => {
+    const input = event.target.closest("[data-collection-video]");
+    if (!input) return;
+    if (input.checked) collectionSelectedIds.add(input.dataset.collectionVideo);
+    else collectionSelectedIds.delete(input.dataset.collectionVideo);
+    $("collectionSelectedCount").textContent = collectionSelectedIds.size + " selecionado(s)";
+    $("saveCollection").disabled = !$("collectionName").value.trim();
+  });
+  $("saveCollection").addEventListener("click", saveCollectionAssignments);
+  $("clearCollection").addEventListener("click", clearCollectionAssignments);
+
   $("adminSearch").addEventListener("input",()=>{adminPage=0;renderAdminList();});
   $("adminFilterType").addEventListener("change",()=>{adminPage=0;renderAdminList();});
   $("adminPrev").addEventListener("click",()=>{adminPage=Math.max(0,adminPage-1);renderAdminList();});
