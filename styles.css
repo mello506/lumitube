@@ -246,3 +246,69 @@ body.collection-standalone .collection-posters-heading{max-width:1600px;margin:0
 .admin-dialog .toast{position:sticky;top:0;left:auto;display:none;opacity:0;transform:none;margin:0 0 14px;z-index:30}
 .admin-dialog .toast.show{display:block;opacity:1;transform:none}
 @media(max-width:650px){body.collection-standalone .collection-hero{height:100svh!important;min-height:620px!important}body.collection-standalone .collection-hero-copy{bottom:125px;padding:22px}body.collection-standalone .collection-posters-section{margin-top:-115px!important;padding:0 13px 28px!important}body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,38vw,165px);gap:12px}}
+
+
+/* Coleção: fanart e cartazes ajustados para caber na primeira tela */
+body.collection-standalone .collection-hero{
+  height:68svh!important;
+  min-height:0!important;
+  max-height:none!important;
+}
+body.collection-standalone .collection-hero-copy{
+  bottom:clamp(95px,14svh,145px)!important;
+  padding:clamp(20px,3.5vw,54px)!important;
+}
+body.collection-standalone .collection-hero-copy h2{
+  font-size:clamp(28px,3.2vw,46px)!important;
+  line-height:1.08!important;
+  margin-bottom:10px!important;
+}
+body.collection-standalone .collection-hero-copy p{
+  font-size:clamp(12px,1.15vw,15px)!important;
+  line-height:1.4!important;
+  margin-top:7px!important;
+}
+body.collection-standalone .collection-posters-section{
+  margin-top:-15svh!important;
+  padding:0 clamp(16px,3.5vw,52px) 12px!important;
+}
+body.collection-standalone .collection-posters-heading{
+  margin-bottom:8px!important;
+  font-size:clamp(15px,1.5vw,20px)!important;
+}
+body.collection-standalone .collection-movie-grid{
+  grid-auto-columns:clamp(100px,min(12vw,12svh),165px)!important;
+  gap:clamp(10px,1.2vw,17px)!important;
+  padding-bottom:5px!important;
+}
+body.collection-standalone .collection-movie-grid .poster{
+  aspect-ratio:2/3!important;
+}
+body.collection-standalone .collection-movie-grid .video-meta{
+  padding:6px 2px 0!important;
+}
+body.collection-standalone .collection-movie-grid .video-meta h3{
+  font-size:clamp(10px,.9vw,12px)!important;
+  line-height:1.25!important;
+}
+@media(max-width:650px){
+  body.collection-standalone .collection-hero{
+    height:60svh!important;
+    min-height:0!important;
+  }
+  body.collection-standalone .collection-hero-copy{
+    bottom:clamp(90px,13svh,125px)!important;
+    padding:18px!important;
+  }
+  body.collection-standalone .collection-hero-copy h2{
+    font-size:clamp(25px,7vw,34px)!important;
+  }
+  body.collection-standalone .collection-posters-section{
+    margin-top:-13svh!important;
+    padding:0 12px 8px!important;
+  }
+  body.collection-standalone .collection-movie-grid{
+    grid-auto-columns:clamp(92px,min(34vw,12svh),135px)!important;
+    gap:10px!important;
+  }
+}
