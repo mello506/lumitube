@@ -7,3 +7,5 @@
 /* Avisos de publicação visíveis dentro da janela administrativa */
 .dialog .toast{position:static;display:none;opacity:0;transform:none;margin-top:12px;pointer-events:auto;}
 .dialog .toast.show{display:block;opacity:1;transform:none;}
+
+.publish-status{margin:10px 0 0;padding:12px 14px;min-height:42px;border:1px solid #e5a83b88;border-radius:8px;background:#e5a83b18;color:#ffe2a3;font-size:13px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
