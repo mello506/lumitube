@@ -39,6 +39,16 @@
       </nav>
       <nav id="subNav" class="catalog-sub-nav hidden" aria-label="Tipos de séries"></nav>
       <nav id="detailNav" class="catalog-detail-nav" aria-label="Filtros do catálogo"></nav>
+      <section id="featuredHome" class="featured-home" aria-label="Destaques da página inicial">
+        <div class="featured-row" id="featuredMoviesRow">
+          <div class="featured-heading"><h2>Filmes em destaque</h2><div class="featured-controls"><span id="featuredMoviesCount"></span><button type="button" class="rail-arrow" data-rail="featuredMovies" data-direction="-1" aria-label="Rolar filmes para a esquerda">‹</button><button type="button" class="rail-arrow" data-rail="featuredMovies" data-direction="1" aria-label="Rolar filmes para a direita">›</button></div></div>
+          <div class="featured-track" id="featuredMovies"></div>
+        </div>
+        <div class="featured-row" id="featuredSeriesRow">
+          <div class="featured-heading"><h2>Séries em destaque</h2><div class="featured-controls"><span id="featuredSeriesCount"></span><button type="button" class="rail-arrow" data-rail="featuredSeries" data-direction="-1" aria-label="Rolar séries para a esquerda">‹</button><button type="button" class="rail-arrow" data-rail="featuredSeries" data-direction="1" aria-label="Rolar séries para a direita">›</button></div></div>
+          <div class="featured-track" id="featuredSeries"></div>
+        </div>
+      </section>
       <section id="selectionView" class="selection-view" aria-live="polite"></section>
       <div id="resultsToolbar" class="results-toolbar hidden">
         <button id="backToSelection" class="button button-outline" type="button">← Voltar às opções</button>
@@ -79,6 +89,7 @@
       <label>Endereço do vídeo<input id="videoUrl" type="url" required placeholder="Cole o link do Google Drive ou URL do vídeo"></label>
       <label>Endereço da capa (opcional)<input id="videoPoster" type="url" placeholder="https://..."></label>
       <label>Descrição<textarea id="videoDescription" rows="3" maxlength="600" placeholder="Descrição breve"></textarea></label>
+      <label class="featured-toggle"><input id="videoFeatured" type="checkbox"> Exibir entre os destaques da página inicial (máximo de 10 por categoria)</label>
       <div class="form-actions"><button class="button button-primary" type="submit" id="saveVideo">Salvar vídeo</button><button class="button button-outline" type="button" id="cancelEdit">Limpar</button></div>
     </form>
     <div class="form-row" style="margin-top:16px;align-items:end">
