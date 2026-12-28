@@ -15,7 +15,7 @@
   const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
   const published = [];
-  let localVideos = IS_ADMIN ? loadDraftVideos() : [];
+  let localVideos = (IS_ADMIN || IS_COLLECTION_TAB) ? loadDraftVideos() : [];
   let activeMain = IS_COLLECTION_TAB && COLLECTION_TAB_TYPE !== "FILMES" ? "SERIES" : "FILMES", activeSeriesType = CONTENT_TYPES.includes(COLLECTION_TAB_TYPE) && COLLECTION_TAB_TYPE !== "FILMES" ? COLLECTION_TAB_TYPE : "SERIES", activeMode = IS_COLLECTION_TAB ? "collection" : "", activeValue = COLLECTION_TAB_NAME, activeView = IS_COLLECTION_TAB ? "results" : "home";
   let toastTimer;
   let collectionMetadata = {};
@@ -59,7 +59,13 @@
   }
 
   function allVideos() {
-    return IS_ADMIN ? localVideos : published;
+    if (IS_ADMIN) return localVideos;
+    if (IS_COLLECTION_TAB && localVideos.length) {
+      const merged = new Map(published.map(video => [String(video.id), normalizeVideo(video)]));
+      localVideos.forEach(video => merged.set(String(video.id), normalizeVideo(video)));
+      return [...merged.values()];
+    }
+    return published;
   }
 
   function escapeHtml(value) {
@@ -320,7 +326,7 @@
     });
     saveLocalVideos();
     loadCollectionSelection();
-    showToast("Coleção salva: " + assigned + " associação(ões) nova(s), " + removed + " removida(s).");
+    showToast("SUCESSO: coleção \"" + name + "\" salva. " + collectionSelectedIds.size + " conteúdo(s) vinculado(s); " + assigned + " novo(s) e " + removed + " removido(s).");
   }
 
 
@@ -1162,7 +1168,7 @@
     saveLocalVideos();
     resetForm();
     $("adminEditor").open=false;
-    showToast("Conteúdo salvo no rascunho administrativo.");
+    showToast("SUCESSO: \"" + displayVideoTitle(video) + "\" salvo no rascunho administrativo.");
   });
 
   function toggleFeatured(id) {
