@@ -475,3 +475,24 @@ body.collection-standalone .collection-movie-grid{
     gap:9px!important;
   }
 }
+
+
+/* Coleção: textos brancos para melhor leitura sobre fanarts escuras */
+body.collection-standalone .collection-hero-copy,
+body.collection-standalone .collection-hero-copy .eyebrow,
+body.collection-standalone .collection-hero-copy h2,
+body.collection-standalone .collection-hero-copy p,
+body.collection-standalone .collection-film-count,
+body.collection-standalone .collection-posters-heading,
+body.collection-standalone .collection-posters-heading h2,
+body.collection-standalone .collection-posters-heading span,
+body.collection-standalone .collection-movie-grid .video-meta,
+body.collection-standalone .collection-movie-grid .video-meta h3,
+body.collection-standalone .collection-movie-grid .video-meta p{
+  color:#fff!important;
+  text-shadow:0 2px 5px #000!important;
+}
+body.collection-standalone .collection-film-count{
+  border-color:#ffffff99!important;
+  background:#00000055!important;
+}
