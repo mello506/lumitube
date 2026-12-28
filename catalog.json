@@ -20,22 +20,13 @@
       "description": "Filme de teste da biblioteca compartilhada."
     },
     {
-      "id": "teste-lumi-003",
-      "title": "Um Lobisomem Americano em Londres",
-      "category": "Terror",
-      "duration": "",
-      "url": "https://lumitube-resolver.netlify.app/4:/Um%20Lobisomem%20Americano%20em%20Londres.1981.FHD.DUAL.LEG.LS.mkv",
-      "poster": "",
-      "description": "Filme de teste da biblioteca compartilhada."
-    },
-{
-      "id": "teste-lumi-004",
+      "id": "72964788-2dbc-404a-9b81-761933e6b9b0",
       "title": "300",
       "category": "Épicos",
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/300%20(2007).HD.DUB.mkv",
-      "poster": "",
-      "description": "Filme de teste da biblioteca compartilhada."
-    }	
+      "poster": "https://image.tmdb.org/t/p/original/qsfXjqo8lUoTQUsP4WxBMB4oezt.jpg",
+      "description": ""
+    }
   ]
 }
