@@ -114,3 +114,20 @@
  .admin-section-heading{align-items:flex-start;flex-direction:column}
  .admin-summary-count{text-align:left}
 }
+
+/* Gerenciador de coleções do ADM */
+.collection-manager{display:grid;gap:11px;padding:0 16px 16px}
+.collection-name-label{display:grid;gap:6px;color:#c4ccda;font-size:11px}
+.collection-name-label input,.collection-search{min-width:0;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#10151e;color:var(--text);outline:none}
+.collection-name-label input:focus,.collection-search:focus{border-color:var(--accent)}
+.collection-manager>.small-note{margin:0}
+.collection-list-toolbar{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:10px}
+.collection-film-list{display:grid;gap:6px;max-height:340px;overflow:auto;padding:2px}
+.collection-assignment{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#ffffff05;cursor:pointer}
+.collection-assignment input{flex:0 0 auto;width:16px;height:16px;accent-color:var(--accent)}
+.collection-assignment>span{display:grid;gap:3px;min-width:0}
+.collection-assignment strong{font-size:11px;overflow-wrap:anywhere}
+.collection-assignment small{font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.collection-actions{padding:0;margin:0}
+.collection-actions button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:680px){.collection-manager{padding:0 13px 13px}.collection-list-toolbar{flex-direction:column}}
