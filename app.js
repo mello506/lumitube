@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = "lumitube_local_videos_v1";
   const DRAFT_STORAGE_KEY = "lumitube_shared_catalog_draft_v1";
+  const DRAFT_SYNC_KEY = "lumitube_catalog_initial_sync_v1";
   const IS_ADMIN = new URLSearchParams(window.location.search).get("modo") === "admin";
   const GITHUB_REPO = "mello506/lumitube";
   const CATALOG_PATH = "catalog.json";
@@ -857,9 +858,12 @@
         if (data && Array.isArray(data.videos)) {
           published.push(...data.videos);
           if (IS_ADMIN) {
-            // O catálogo central é a referência. Não ressuscita itens de rascunhos antigos.
-            localVideos = [...published];
-            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
+            // Na primeira sincronização, limpa o rascunho antigo. Depois preserva novos rascunhos locais.
+            if (localStorage.getItem(DRAFT_SYNC_KEY) !== "1") {
+              localVideos = [...published];
+              localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
+              localStorage.setItem(DRAFT_SYNC_KEY, "1");
+            }
             renderAdminList();
           }
         }
