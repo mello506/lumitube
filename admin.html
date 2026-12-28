@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <meta name="description" content="Central de administração do LUMITUBE.">
+  <title>LUMITUBE · Administração</title>
+  <link rel="stylesheet" href="./styles.css?v=20261228v8">
+  <style>
+    body.admin-hub-page{min-height:100vh;margin:0;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 0%,#26344b 0%,#10131b 58%);color:#f5f7fb}
+    .admin-hub{width:min(760px,100%);text-align:center}
+    .admin-hub-brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:34px;font-size:19px;font-weight:800;letter-spacing:2px}
+    .admin-hub-brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#e6b84b;color:#171717;font-size:22px}
+    .admin-hub .eyebrow{color:#e6b84b;letter-spacing:3px}
+    .admin-hub h1{margin:8px 0 10px;font-size:clamp(30px,6vw,46px)}
+    .admin-hub-intro{margin:0 auto 34px;color:#aeb8c8;font-size:16px}
+    .admin-hub-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+    .admin-hub-option{min-height:190px;padding:28px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1px solid #ffffff20;border-radius:20px;background:linear-gradient(145deg,#222c3d,#171d29);color:#fff;text-decoration:none;box-shadow:0 16px 38px #0004;transition:transform .18s,border-color .18s,background .18s}
+    .admin-hub-option:hover{transform:translateY(-4px);border-color:#e6b84b;background:linear-gradient(145deg,#303d52,#1b2432)}
+    .admin-hub-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:17px;background:#e6b84b;color:#171717;font-size:25px;font-weight:900}
+    .admin-hub-option strong{font-size:22px;letter-spacing:1px}
+    .admin-hub-option small{color:#b5bfd0;font-size:13px}
+    .admin-hub-footer{margin-top:30px}
+    .admin-hub-footer a{color:#aeb8c8;text-decoration:none}
+    .admin-hub-footer a:hover{color:#fff}
+    @media(max-width:520px){.admin-hub-options{grid-template-columns:1fr}.admin-hub-option{min-height:155px}}
+  </style>
+</head>
+<body class="admin-hub-page">
+  <main class="admin-hub">
+    <div class="admin-hub-brand"><span class="admin-hub-brand-mark">L</span><span>LUMITUBE</span></div>
+    <p class="eyebrow">CENTRAL DE CONTROLE</p>
+    <h1>Administração</h1>
+    <p class="admin-hub-intro">Escolha qual catálogo deseja administrar.</p>
+    <nav class="admin-hub-options" aria-label="Painéis administrativos">
+      <a class="admin-hub-option" href="./?modo=admin">
+        <span class="admin-hub-icon">FLM</span>
+        <strong>ADM FLM</strong>
+        <small>Administração de filmes e coleções</small>
+      </a>
+      <a class="admin-hub-option" href="./admin-series.html">
+        <span class="admin-hub-icon">SRS</span>
+        <strong>ADM SRS</strong>
+        <small>Administração de séries, temporadas e episódios</small>
+      </a>
+    </nav>
+    <div class="admin-hub-footer"><a href="./">← Voltar ao LUMITUBE</a></div>
+  </main>
+</body>
+</html>
