@@ -126,7 +126,7 @@
       : '<p>Explore os filmes desta coleção.</p>';
     const back = '<div class="collection-page-toolbar"><button class="button button-outline" type="button" data-close-collection>← Voltar ao LUMITUBE</button></div>';
     const cards = videos.map(collectionMovieCard).join("");
-    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO LUMITUBE</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2></div><div class="collection-movie-grid">' + cards + '</div></section>';
+    return back + '<section class="collection-hero">' + art + '<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO</span><h2>' + escapeHtml(name) + '</h2>' + description + '<span class="collection-film-count">' + videos.length + (videos.length === 1 ? ' filme' : ' filmes') + '</span></div></section><section class="collection-posters-section" aria-label="Filmes da coleção"><div class="collection-posters-heading"><h2>Filmes da coleção</h2></div><div class="collection-movie-grid">' + cards + '</div></section>';
   }
 
   function openCollectionTab(name) {
