@@ -1,0 +1,49 @@
+body.series-admin-page{background:#10131b;color:var(--text,#f2f4f8)}
+.series-admin-shell{width:min(1120px,calc(100% - 32px));margin:0 auto;padding:34px 0 60px}
+.series-admin-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:25px}
+.series-admin-header h1{margin:5px 0 8px;font-size:clamp(26px,4vw,38px)}
+.series-admin-header p:not(.eyebrow){margin:0;color:var(--muted)}
+.series-admin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.series-admin-summary article{display:grid;gap:7px;padding:17px;border:1px solid var(--line);border-radius:11px;background:linear-gradient(145deg,#202938,#171d28)}
+.series-admin-summary span{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted)}
+.series-admin-summary strong{font-size:29px;font-variant-numeric:tabular-nums}
+.series-admin-panel{margin:16px 0;padding:clamp(16px,3vw,25px);border:1px solid var(--line);border-radius:12px;background:#ffffff04}
+.series-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}
+.series-panel-heading h2{margin:3px 0 0;font-size:19px}
+.series-id-label,.series-manual-label{padding:7px 10px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px;font-weight:800;white-space:nowrap}
+.series-form{display:grid;gap:13px}
+.series-form label,.series-publish-panel>label{display:grid;gap:6px;color:#c4ccda;font-size:12px}
+.series-form input,.series-form textarea,.series-search,.series-publish-panel input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#10151e;color:var(--text);font:inherit;outline:none}
+.series-form input:focus,.series-form textarea:focus,.series-search:focus,.series-publish-panel input:focus{border-color:var(--accent)}
+.series-form-row{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px}
+.series-form-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:4px}
+.series-search{max-width:300px}
+.series-list{display:grid;gap:12px}
+.series-card{padding:15px;border:1px solid var(--line);border-radius:10px;background:#ffffff05}
+.series-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.series-card-title{display:flex;align-items:center;gap:12px;min-width:0}
+.series-card-title img{width:54px;height:78px;object-fit:cover;border-radius:6px;background:#202938}
+.series-card-title h3{margin:0 0 5px;font-size:15px;overflow-wrap:anywhere}
+.series-card-title p{margin:0;color:var(--muted);font-size:11px}
+.series-card-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+.series-card-actions .button{font-size:11px;padding:8px 10px}
+.series-seasons{display:grid;gap:10px;margin-top:14px}
+.series-season{padding:13px;border:1px solid var(--line);border-radius:9px;background:#10151e}
+.series-season-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.series-season-heading h4{margin:0;font-size:13px}
+.series-episode-list{display:grid;gap:7px;margin-bottom:12px}
+.series-episode{display:grid;grid-template-columns:64px minmax(120px,1fr) minmax(150px,1.5fr) 100px auto;align-items:center;gap:7px}
+.series-episode input{min-width:0;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:#0b1018;color:var(--text);font-size:11px}
+.series-episode .button{padding:7px 9px;font-size:10px}
+.series-add-episode{display:grid;grid-template-columns:64px minmax(120px,1fr) minmax(150px,1.5fr) 100px auto;gap:7px;padding-top:10px;border-top:1px solid var(--line)}
+.series-add-episode input{min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:#0b1018;color:var(--text);font-size:11px}
+.series-add-season{margin-top:12px}
+.series-empty{padding:18px;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:12px;text-align:center}
+.series-publish-panel{display:grid;gap:12px}
+.series-publish-panel .series-panel-heading{margin-bottom:3px}
+.series-publish-panel .publish-status{margin:0}
+.series-admin-status{position:sticky;bottom:12px;padding:0;margin:0;border-radius:8px;font-size:12px;font-weight:700}
+.series-admin-status:not(:empty){padding:12px 14px;border:1px solid #3b9b6b;background:#153b2b;color:#c9f7dc}
+.series-admin-status.error{border-color:#b85a5a;background:#421d23;color:#ffd5d5}
+@media(max-width:760px){.series-admin-header{align-items:flex-start;flex-direction:column}.series-admin-summary{gap:8px}.series-admin-summary article{padding:12px}.series-admin-summary strong{font-size:24px}.series-panel-heading{align-items:flex-start;flex-direction:column}.series-search{max-width:none}.series-card-top{flex-direction:column}.series-card-actions{justify-content:flex-start}.series-episode,.series-add-episode{grid-template-columns:58px minmax(0,1fr);}.series-episode input:nth-child(3),.series-add-episode input:nth-child(3){grid-column:1/-1}.series-episode input:nth-child(4),.series-add-episode input:nth-child(4){grid-column:1}.series-episode button,.series-add-episode button{grid-column:2;justify-self:start}.series-form-row{grid-template-columns:1fr 1fr}}
+@media(max-width:440px){.series-admin-shell{width:calc(100% - 22px);padding-top:22px}.series-admin-summary span{font-size:8px}.series-form-row{grid-template-columns:1fr}}
