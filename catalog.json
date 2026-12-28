@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "updated_at": "2026-12-28T02:15:14.338Z",
   "videos": [
     {
@@ -9,7 +9,11 @@
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/A%20Hora%20do%20Lobisomem.1985.FHD.DUAL.mkv",
       "poster": "",
-      "description": "Filme de teste da biblioteca compartilhada."
+      "description": "Filme de teste da biblioteca compartilhada.",
+      "type": "FILMES",
+      "collection": "",
+      "genre": "Terror",
+      "letter": "A"
     },
     {
       "id": "teste-lumi-002",
@@ -18,7 +22,11 @@
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/O%20Lobisomem.2010.VE.FHD.DUAL.LEG.mkv",
       "poster": "",
-      "description": "Filme de teste da biblioteca compartilhada."
+      "description": "Filme de teste da biblioteca compartilhada.",
+      "type": "FILMES",
+      "collection": "",
+      "genre": "Terror",
+      "letter": "O"
     },
     {
       "id": "72964788-2dbc-404a-9b81-761933e6b9b0",
@@ -27,7 +35,11 @@
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/300%20(2007).HD.DUB.mkv",
       "poster": "https://image.tmdb.org/t/p/original/qsfXjqo8lUoTQUsP4WxBMB4oezt.jpg",
-      "description": ""
+      "description": "",
+      "type": "FILMES",
+      "collection": "",
+      "genre": "Épicos",
+      "letter": "#"
     },
     {
       "id": "2a68d771-79f1-43a6-a489-abb63efd850b",
@@ -36,7 +48,12 @@
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/Os%20300%20de%20Esparta%20(1962).FHD.DUB.mkv",
       "poster": "https://image.tmdb.org/t/p/original/hxg1G154tmaCYEgMJRQlQO0kowc.jpg",
-      "description": ""
+      "description": "",
+      "type": "FILMES",
+      "collection": "",
+      "genre": "",
+      "letter": "O"
     }
-  ]
+  ],
+  "category": "FILMES"
 }
