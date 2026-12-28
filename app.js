@@ -945,6 +945,8 @@
     $("emptyAdd").hidden = false;
     $("adminOpen").addEventListener("click", () => $("adminDialog").showModal());
     $("emptyAdd").addEventListener("click", () => $("adminDialog").showModal());
+    // O aviso precisa ficar dentro do diálogo: elementos fora dele ficam atrás da camada modal.
+    $("adminDialog").appendChild($("toast"));
     $("publishCatalog").addEventListener("click", publishCatalog);
     $("adminDialog").querySelector(".dialog-header h2").textContent = "Administração da biblioteca compartilhada";
   } else {
