@@ -1367,6 +1367,7 @@
     $("adminDialog").appendChild($("toast"));
     $("publishCatalog").addEventListener("click", publishCatalog);
     $("adminDialog").querySelector(".dialog-header h2").textContent = "Administração da biblioteca compartilhada";
+    $("adminChoiceDialog").showModal();
   } else {
     $("adminOpen").hidden = true;
     $("emptyAdd").hidden = true;
