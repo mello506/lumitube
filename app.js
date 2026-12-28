@@ -767,6 +767,12 @@
     return btoa(binary);
   }
 
+  function decodeBase64Utf8(value) {
+    const binary = atob(String(value || "").replace(/\\s/g, ""));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
   async function publishCatalog() {
     if (!IS_ADMIN) return;
     const tokenField = $("githubToken");
@@ -814,12 +820,35 @@
         throw new Error(saved.message || "O GitHub recusou a publicação do catálogo.");
       }
 
-      published.splice(0, published.length, ...localVideos);
+      // Confirma a gravação lendo novamente o arquivo diretamente do GitHub.
+      const verifyResponse = await fetch(apiUrl + "?ref=main&verify=" + Date.now(), {
+        headers,
+        cache: "no-store"
+      });
+      if (!verifyResponse.ok) {
+        throw new Error("O GitHub recebeu a publicação, mas não foi possível confirmar a biblioteca. Atualize e confira o catálogo antes de repetir.");
+      }
+      const verifyFile = await verifyResponse.json();
+      if (!verifyFile.content) {
+        throw new Error("O GitHub não retornou o conteúdo do catálogo para confirmação.");
+      }
+      const verifiedCatalog = JSON.parse(decodeBase64Utf8(verifyFile.content));
+      if (!Array.isArray(verifiedCatalog.videos)) {
+        throw new Error("O catálogo publicado retornou em formato inválido.");
+      }
+      const expectedIds = localVideos.map((video) => String(video.id)).sort();
+      const verifiedIds = verifiedCatalog.videos.map((video) => String(video.id)).sort();
+      if (JSON.stringify(expectedIds) !== JSON.stringify(verifiedIds)) {
+        throw new Error("A confirmação do GitHub divergiu dos filmes enviados. Nenhum rascunho foi apagado.");
+      }
+
+      published.splice(0, published.length, ...verifiedCatalog.videos);
+      localVideos = [...verifiedCatalog.videos];
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(localVideos));
       tokenField.value = "";
       render();
       renderAdminList();
-      showToast("Biblioteca publicada. Os outros computadores já podem carregar os filmes.");
+      showToast("Biblioteca publicada e confirmada no GitHub. Os outros computadores já podem atualizar a página.");
     } catch (error) {
       console.error("LUMITUBE / publicação do catálogo:", error);
       showToast("Falha ao publicar: " + String(error.message || error).slice(0, 150));
@@ -830,7 +859,10 @@
   }
 
   async function loadPublishedCatalog() {
-    const catalogTask = fetch("./catalog.json", { cache: "no-store" })
+    // Lê o arquivo do branch principal, evitando a cópia antiga servida pelo cache do Pages.
+    const sharedCatalogUrl = "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/" +
+      CATALOG_PATH + "?v=" + Date.now();
+    const catalogTask = fetch(sharedCatalogUrl, { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
         if (data && Array.isArray(data.videos)) {
