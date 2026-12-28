@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28T02:12:47.321Z",
+  "updated_at": "2026-12-28T02:15:14.338Z",
   "videos": [
     {
       "id": "teste-lumi-001",
@@ -35,7 +35,7 @@
       "category": "",
       "duration": "",
       "url": "https://lumitube-resolver.netlify.app/4:/Os%20300%20de%20Esparta%20(1962).FHD.DUB.mkv",
-      "poster": "",
+      "poster": "https://image.tmdb.org/t/p/original/hxg1G154tmaCYEgMJRQlQO0kowc.jpg",
       "description": ""
     }
   ]
