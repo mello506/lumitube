@@ -36,6 +36,14 @@
 .selection-choice span{font-size:22px;color:var(--accent2)}
 .back-home{padding:0;border:0;background:none;color:var(--accent2);font-size:12px;cursor:pointer;margin-bottom:12px}
 .selection-empty{padding:24px;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:13px}
+.collection-choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.collection-choice-card{position:relative;isolation:isolate;display:flex;min-height:155px;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:5px;overflow:hidden;padding:18px;text-align:left;border:1px solid var(--line);border-radius:11px;background:linear-gradient(135deg,#303e53,#111722);color:#fff;cursor:pointer;transition:transform .18s,border-color .18s}
+.collection-choice-card:hover{transform:translateY(-3px);border-color:var(--accent)}
+.collection-choice-card img{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
+.collection-choice-shade{position:absolute;z-index:-1;inset:0;background:linear-gradient(0deg,#080b12ed 0%,#080b1266 75%,#080b1220 100%)}
+.collection-choice-card strong{font-size:17px;text-shadow:0 1px 6px #000}
+.collection-choice-card small{font-size:11px;color:#e0e5ee}
+@media(max-width:650px){.collection-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.collection-choice-card{min-height:125px;padding:12px}.collection-choice-card strong{font-size:13px}}
 .results-toolbar{display:flex;align-items:center;gap:15px;margin:4px 0 20px}
 .results-toolbar span{font-size:12px;color:var(--muted)}
 
@@ -136,10 +144,10 @@
 /* Páginas de coleção com fanart e cartazes verticais */
 .collection-detail{margin:8px 0 34px}
 .collection-hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;min-height:clamp(270px,36vw,440px);overflow:hidden;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,#29364b,#111722)}
-.collection-hero-art,.collection-hero-placeholder{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
+.collection-hero-art,.collection-hero-placeholder{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%}
 .collection-hero-placeholder{background:radial-gradient(ellipse at 75% 25%,#56647a 0,transparent 42%),linear-gradient(135deg,#303e53,#111722 72%)}
-.collection-hero-shade{position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#080b12ed 0%,#080b12a8 48%,#080b1230 100%),linear-gradient(0deg,#080b12d9 0%,transparent 75%)}
-.collection-hero-copy{max-width:760px;padding:clamp(22px,5vw,54px);color:#fff}
+.collection-hero-shade{position:absolute;z-index:1;inset:0;background:linear-gradient(90deg,#080b12ed 0%,#080b12a8 48%,#080b1230 100%),linear-gradient(0deg,#080b12d9 0%,transparent 75%)}
+.collection-hero-copy{position:relative;z-index:2;max-width:760px;padding:clamp(22px,5vw,54px);color:#fff}
 .collection-hero-copy h2{font-size:clamp(28px,5vw,52px);line-height:1.05;margin:9px 0 12px;text-shadow:0 2px 12px #0008}
 .collection-hero-copy p{max-width:650px;margin:0;color:#e0e5ee;font-size:clamp(12px,1.4vw,15px);line-height:1.65;text-shadow:0 1px 8px #000}
 .collection-film-count{display:inline-block;margin-top:15px;padding:7px 11px;border:1px solid #ffffff55;border-radius:20px;background:#080b1266;color:#fff;font-size:11px;font-weight:800}
