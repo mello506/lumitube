@@ -314,8 +314,8 @@ body.collection-standalone .collection-movie-grid .video-meta h3{
 }
 
 
-/* Ajuste intermediário: fanart ampla e capas visíveis sem rolagem */
-body.collection-standalone .collection-hero{height:82svh!important;min-height:0!important}
+/* Ajuste final: fanart ocupa 90% da altura da tela */
+body.collection-standalone .collection-hero{height:90svh!important;min-height:0!important}
 body.collection-standalone .collection-hero-copy{bottom:clamp(105px,15svh,155px)!important}
 body.collection-standalone .collection-posters-section{margin-top:-17svh!important;padding-bottom:16px!important}
 body.collection-standalone .collection-movie-grid{grid-auto-columns:clamp(125px,min(13vw,16svh),180px)!important;gap:clamp(11px,1.25vw,18px)!important}
