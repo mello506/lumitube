@@ -158,16 +158,17 @@
     const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
     const cards=episodes.map(episode=>{
       const thumb=episodeThumbnailUrl(series,episode);
-      const image=thumb
-        ? '<img class="series-episode-thumb" src="'+escapeHtml(thumb)+'" alt="" loading="lazy" onerror="this.parentElement.classList.add(\'no-episode-thumb\');this.remove()">'
-        : '<span class="series-episode-thumb-placeholder">▶</span>';
-      return '<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'">'+image+'<span class="series-episode-number">E'+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?'–'+String(episode.number_end).padStart(3,"0"):'')+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>';
+      const episodeNumber="EP "+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?"–"+String(episode.number_end).padStart(3,"0"):"");
+      const poster=thumb
+        ? '<img src="'+escapeHtml(thumb)+'" alt="'+escapeHtml(episode.title||episodeNumber)+'" loading="lazy" onerror="this.parentElement.innerHTML=\'<span class="poster-fallback">▶</span>\'">'
+        : '<span class="poster-fallback">▶</span>';
+      return '<button class="video-card series-episode-poster" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(episodeNumber+" · "+(episode.title||"Episódio "+episode.number))+'</h3></div></button>';
     }).join("");
     const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar ao catálogo</button>';
     return '<div class="collection-page-toolbar">'+back+'</div>'+
       '<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">'+categoryLabel+'</span><h2>'+escapeHtml(series.title)+'</h2>'+description+'<span class="collection-film-count">'+episodeCount+(episodeCount===1?' arquivo':' arquivos')+'</span></div></section>'+
       '<section class="collection-posters-section series-episodes-section"><div class="series-season-picker"><h2>Temporadas e episódios</h2><select id="publicSeriesSeason" aria-label="Selecionar temporada" '+(seasons.length?'':'disabled')+'>'+ (seasonOptions||'<option>Sem temporadas</option>')+'</select></div>'+
-      '<div class="series-public-episodes">'+(cards||'<p class="selection-empty">Esta temporada ainda não possui episódios cadastrados.</p>')+'</div></section>';
+      '<div class="collection-movie-grid series-episode-posters">'+(cards||'<p class="selection-empty">Esta temporada ainda não possui episódios cadastrados.</p>')+'</div></section>';
   }
 
   function openCollectionTab(name) {
@@ -237,7 +238,8 @@
     const section=$("featuredHome");
     section.classList.toggle("hidden",!show);
     if(!show)return;
-    const videos=allVideos().map(normalizeVideo);
+    const all=allVideos().map(normalizeVideo);
+    const videos=activeMain==="FILMES"?all:all.filter(video=>video.type===activeSeriesType);
     const pick=items=>{
       const selected=items.filter(v=>v.featured);
       return (selected.length?selected:items).slice(0,10);
