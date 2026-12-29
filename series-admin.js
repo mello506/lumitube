@@ -38,10 +38,11 @@
     render();
   }
 
-  function makeEpisodeFantasyUrl(series, season, episodeNumber) {
+  function makeEpisodeFantasyUrl(series, season, episodeNumber, format) {
+    const extension=String(format||"mkv").toLowerCase().replace(/^\\./,"") || "mkv";
     return RESOLVER_BASE + "/SERIES/" + encodeURIComponent(series.id) +
       "/T" + String(season.number).padStart(2,"0") +
-      "/E" + String(episodeNumber).padStart(3,"0");
+      "/E" + String(episodeNumber).padStart(3,"0") + "." + extension;
   }
 
   function removeEpisodeMapping(episode) {
@@ -99,6 +100,7 @@
           number:Number(episode.number) || 1,
           title:String(episode.title || ""),
           url:String(episode.url || ""),
+          format:String(episode.format || (String(episode.url||"").match(/\\.([a-z0-9]+)(?:[?#]|$)/i)||[])[1] || "mkv").toLowerCase(),
           duration:String(episode.duration || "")
         })) : []
       })).sort((a,b) => a.number - b.number) : []
@@ -184,6 +186,7 @@
             '<input data-episode-title value="' + escapeHtml(episode.title) + '" maxlength="140" aria-label="Título do episódio">' +
             '<input data-episode-url value="' + escapeHtml(episode.url) + '" type="url" readonly aria-label="Link fantasia do episódio">' +
             '<input data-episode-drive-url value="' + escapeHtml(seriesLinks[episode.url] || "") + '" type="url" placeholder="Link real do Google Drive" aria-label="Link real do Google Drive">' +
+            '<select data-episode-format aria-label="Formato do vídeo"><option value="mkv" '+((episode.format||"mkv")==="mkv"?"selected":"")+'>MKV</option><option value="mp4" '+(episode.format==="mp4"?"selected":"")+'>MP4</option></select>' +
             '<input data-episode-duration value="' + escapeHtml(episode.duration) + '" maxlength="20" aria-label="Duração">' +
             '<button class="button button-outline" type="button" data-save-episode="' + escapeHtml(episode.id) + '">Salvar</button>' +
             '<button class="button button-outline button-delete" type="button" data-delete-episode="' + escapeHtml(episode.id) + '">Excluir</button>' +
@@ -197,6 +200,7 @@
             '<input name="number" type="number" min="1" placeholder="Nº" required>' +
             '<input name="title" maxlength="140" placeholder="Título do episódio" required>' +
             '<input name="driveUrl" type="url" placeholder="Link real do Google Drive" required>' +
+            '<select name="format" aria-label="Formato do vídeo"><option value="mkv" selected>MKV</option><option value="mp4">MP4</option></select>' +
             '<input name="duration" maxlength="20" placeholder="Duração">' +
             '<button class="button button-primary" type="submit">Adicionar episódio</button>' +
           '</form></section>';
@@ -288,7 +292,6 @@
       if (!item || !row) return;
       const season = item.seasons.find(entry => entry.episodes.some(ep => ep.id === target.dataset.saveEpisode));
       const episode = season.episodes.find(ep => ep.id === target.dataset.saveEpisode);
-      const oldNumber = episode.number;
       const newNumber = Math.max(1,Number(row.querySelector("[data-episode-number]").value) || 1);
       if (season.episodes.some(ep => ep.id !== episode.id && Number(ep.number) === newNumber)) return setStatus("Este número de episódio já existe nesta temporada.",true);
       episode.title = row.querySelector("[data-episode-title]").value.trim();
@@ -296,7 +299,8 @@
       const previousDriveUrl = seriesLinks[oldFantasyUrl] || "";
       const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim() || previousDriveUrl;
       episode.number = newNumber;
-      if (previousDriveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber);
+      episode.format = row.querySelector("[data-episode-format]").value;
+      if (previousDriveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber,episode.format);
       episode.duration = row.querySelector("[data-episode-duration]").value.trim();
       if (!episode.title || !episode.url) return setStatus("Informe título e link fantasia do episódio.",true);
       if (driveUrl) seriesLinks[episode.url] = driveUrl;
@@ -338,7 +342,8 @@
       id:season.id + "-E" + String(number).padStart(3,"0"),
       number,
       title:String(data.get("title") || "").trim(),
-      url:makeEpisodeFantasyUrl(item,season,number),
+      url:makeEpisodeFantasyUrl(item,season,number,String(data.get("format")||"mkv")),
+      format:String(data.get("format")||"mkv"),
       duration:String(data.get("duration") || "").trim()
     };
     const driveUrl=String(data.get("driveUrl") || "").trim();
