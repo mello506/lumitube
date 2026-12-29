@@ -3,11 +3,17 @@
 
   const REPO = "mello506/lumitube";
   const CATALOG_PATH = "catalog_series.json";
+  const MAP_PATH = "mapa_links_series.json";
+  const REDIRECTS_PATH = "redirects_series.txt";
+  const LIST_PATH = "lista_fantasia_series.txt";
+  const RESOLVER_BASE = "https://lumitube-resolver.netlify.app";
   const DRAFT_KEY = "lumitube_series_admin_draft_v1";
+  const DRAFT_MAP_KEY = "lumitube_series_map_draft_v1";
   const SEQUENCE_KEY = "lumitube_series_last_id_v1";
   const $ = (id) => document.getElementById(id);
   let publishedCatalog = {version:2,category:"SERIES",videos:[],series:[]};
   let seriesItems = [];
+  let seriesLinks = {};
   let catalogLoaded = false;
 
   function escapeHtml(value) {
@@ -28,7 +34,31 @@
 
   function saveDraft() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(seriesItems));
+    localStorage.setItem(DRAFT_MAP_KEY, JSON.stringify(seriesLinks));
     render();
+  }
+
+  function makeEpisodeFantasyUrl(series, season, episodeNumber) {
+    return RESOLVER_BASE + "/SERIES/" + encodeURIComponent(series.id) +
+      "/T" + String(season.number).padStart(2,"0") +
+      "/E" + String(episodeNumber).padStart(3,"0");
+  }
+
+  function removeEpisodeMapping(episode) {
+    if (episode && episode.url && Object.prototype.hasOwnProperty.call(seriesLinks,episode.url)) {
+      delete seriesLinks[episode.url];
+    }
+  }
+
+  function buildSeriesRedirects() {
+    return Object.entries(seriesLinks).filter(([fantasy,real])=>fantasy&&real).map(([fantasy,real])=>{
+      const path=new URL(fantasy).pathname;
+      return path+" "+real+" 302!";
+    }).sort((a,b)=>a.localeCompare(b,"pt-BR")).join("\n") + (Object.keys(seriesLinks).length?"\n":"");
+  }
+
+  function buildSeriesFantasyList() {
+    return Object.keys(seriesLinks).filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt-BR")).join("\n") + (Object.keys(seriesLinks).length?"\n":"");
   }
 
   function nextSeriesId() {
@@ -93,7 +123,14 @@
         videos:Array.isArray(data.videos) ? data.videos : [],
         series:Array.isArray(data.series) ? data.series.map(normalizeSeries) : []
       };
+      const mapResponse = await fetch("https://raw.githubusercontent.com/" + REPO + "/main/" + MAP_PATH + "?v=" + Date.now(),{cache:"no-store"});
+      if (!mapResponse.ok) throw new Error("Não foi possível ler " + MAP_PATH + " (" + mapResponse.status + ").");
+      const remoteMap = await mapResponse.json();
+      if (!remoteMap || Array.isArray(remoteMap) || typeof remoteMap !== "object") throw new Error("Formato inválido em " + MAP_PATH + ".");
       const saved = localStorage.getItem(DRAFT_KEY);
+      const savedMap = localStorage.getItem(DRAFT_MAP_KEY);
+      seriesLinks = savedMap ? JSON.parse(savedMap) : remoteMap;
+      if (!seriesLinks || Array.isArray(seriesLinks) || typeof seriesLinks !== "object") seriesLinks = remoteMap;
       seriesItems = saved ? JSON.parse(saved).map(normalizeSeries) : publishedCatalog.series.map(normalizeSeries);
       catalogLoaded = true;
       render();
@@ -145,7 +182,8 @@
           '<div class="series-episode" data-episode-row="' + escapeHtml(episode.id) + '">' +
             '<input data-episode-number value="' + escapeHtml(episode.number) + '" type="number" min="1" aria-label="Número do episódio">' +
             '<input data-episode-title value="' + escapeHtml(episode.title) + '" maxlength="140" aria-label="Título do episódio">' +
-            '<input data-episode-url value="' + escapeHtml(episode.url) + '" type="url" aria-label="Link do episódio">' +
+            '<input data-episode-url value="' + escapeHtml(episode.url) + '" type="url" readonly aria-label="Link fantasia do episódio">' +
+            '<input data-episode-drive-url value="' + escapeHtml(seriesLinks[episode.url] || "") + '" type="url" placeholder="Link real do Google Drive" aria-label="Link real do Google Drive">' +
             '<input data-episode-duration value="' + escapeHtml(episode.duration) + '" maxlength="20" aria-label="Duração">' +
             '<button class="button button-outline" type="button" data-save-episode="' + escapeHtml(episode.id) + '">Salvar</button>' +
             '<button class="button button-outline button-delete" type="button" data-delete-episode="' + escapeHtml(episode.id) + '">Excluir</button>' +
@@ -158,7 +196,7 @@
           '<form class="series-add-episode" data-add-episode="' + escapeHtml(season.id) + '">' +
             '<input name="number" type="number" min="1" placeholder="Nº" required>' +
             '<input name="title" maxlength="140" placeholder="Título do episódio" required>' +
-            '<input name="url" type="url" placeholder="Link fantasia / URL" required>' +
+            '<input name="driveUrl" type="url" placeholder="Link real do Google Drive" required>' +
             '<input name="duration" maxlength="20" placeholder="Duração">' +
             '<button class="button button-primary" type="submit">Adicionar episódio</button>' +
           '</form></section>';
@@ -211,6 +249,7 @@
       const item = seriesItems.find(series => series.id === id);
       if (!item) return;
       if (!window.confirm("Excluir a série " + item.title + " e todas as suas temporadas e episódios do rascunho?")) return;
+      item.seasons.forEach(season => season.episodes.forEach(removeEpisodeMapping));
       seriesItems = seriesItems.filter(series => series.id !== id);
       saveDraft();
       setStatus("Série removida do rascunho local. A publicação ainda não foi alterada.");
@@ -233,7 +272,11 @@
       if (!item) return;
       const season = item.seasons.find(entry => entry.id === seasonId);
       if (!window.confirm("Excluir a temporada T" + String(season.number).padStart(2,"0") + " e seus episódios do rascunho?")) return;
-      item.seasons = item.seasons.filter(entry => entry.id !== seasonId);
+      item.seasons = item.seasons.filter(entry => {
+        if (entry.id !== seasonId) return true;
+        entry.episodes.forEach(removeEpisodeMapping);
+        return false;
+      });
       saveDraft();
       setStatus("Temporada removida do rascunho local.");
       return;
@@ -247,9 +290,14 @@
       const episode = season.episodes.find(ep => ep.id === target.dataset.saveEpisode);
       episode.number = Math.max(1,Number(row.querySelector("[data-episode-number]").value) || 1);
       episode.title = row.querySelector("[data-episode-title]").value.trim();
+      const oldFantasyUrl = episode.url;
+      const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim();
       episode.url = row.querySelector("[data-episode-url]").value.trim();
       episode.duration = row.querySelector("[data-episode-duration]").value.trim();
-      if (!episode.title || !episode.url) return setStatus("Informe título e link do episódio.",true);
+      if (!episode.title || !episode.url) return setStatus("Informe título e link fantasia do episódio.",true);
+      if (driveUrl) seriesLinks[episode.url] = driveUrl;
+      else delete seriesLinks[episode.url];
+      if (oldFantasyUrl !== episode.url) delete seriesLinks[oldFantasyUrl];
       season.episodes.sort((a,b) => a.number - b.number);
       saveDraft();
       setStatus("Episódio atualizado no rascunho local.");
@@ -260,7 +308,13 @@
       const episodeId = target.dataset.deleteEpisode;
       const item = seriesItems.find(series => series.seasons.some(season => season.episodes.some(ep => ep.id === episodeId)));
       if (!item) return;
-      item.seasons.forEach(season => { season.episodes = season.episodes.filter(ep => ep.id !== episodeId); });
+      item.seasons.forEach(season => {
+        season.episodes = season.episodes.filter(ep => {
+          if (ep.id !== episodeId) return true;
+          removeEpisodeMapping(ep);
+          return false;
+        });
+      });
       saveDraft();
       setStatus("Episódio removido do rascunho local.");
     }
@@ -280,11 +334,13 @@
       id:season.id + "-E" + String(number).padStart(3,"0"),
       number,
       title:String(data.get("title") || "").trim(),
-      url:String(data.get("url") || "").trim(),
+      url:makeEpisodeFantasyUrl(item,season,number),
       duration:String(data.get("duration") || "").trim()
     };
-    if (!episode.title || !episode.url) return setStatus("Informe título e link do episódio.",true);
+    const driveUrl=String(data.get("driveUrl") || "").trim();
+    if (!episode.title || !driveUrl) return setStatus("Informe título e link real do Google Drive.",true);
     if (season.episodes.some(entry => entry.number === number)) return setStatus("Este número de episódio já existe nesta temporada.",true);
+    seriesLinks[episode.url]=driveUrl;
     season.episodes.push(episode);
     season.episodes.sort((a,b) => a.number - b.number);
     saveDraft();
@@ -302,23 +358,48 @@
     button.disabled = true;
     button.textContent = "Publicando...";
     try {
-      const url = "https://api.github.com/repos/" + REPO + "/contents/" + CATALOG_PATH;
+      const apiBase = "https://api.github.com/repos/" + REPO + "/contents/";
       const headers = {
         "Accept":"application/vnd.github+json",
         "Authorization":"Bearer " + token,
         "X-GitHub-Api-Version":"2022-11-28"
       };
-      setPublishStatus("Lendo o catálogo atual para preservar os dados existentes...");
-      const currentResponse = await fetch(url,{headers,cache:"no-store"});
+      async function readRepoFile(path) {
+        const response=await fetch(apiBase+encodeURIComponent(path).replace(/%2F/g,"/"),{headers,cache:"no-store"});
+        if(response.status===404)return null;
+        if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error("Leitura de "+path+" recusada ("+response.status+"): "+(detail.message||response.statusText));}
+        return response.json();
+      }
+      function decodeRepoFile(file) {
+        const binary=atob(String(file.content||"").replace(/\s/g,""));
+        const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+      }
+      function encodeRepoText(value) {
+        const bytes=new TextEncoder().encode(value);
+        let binary="";
+        bytes.forEach(byte=>{binary+=String.fromCharCode(byte);});
+        return btoa(binary);
+      }
+      async function writeRepoFile(path,value,message) {
+        const current=await readRepoFile(path);
+        const payload={message,content:encodeRepoText(value)};
+        if(current&&current.sha)payload.sha=current.sha;
+        const response=await fetch(apiBase+encodeURIComponent(path).replace(/%2F/g,"/"),{
+          method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(payload)
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error("Publicação de "+path+" recusada ("+response.status+"): "+(result.message||response.statusText));
+        return result;
+      }
+      setPublishStatus("Lendo o catálogo de séries e os mapas independentes...");
+      const currentFile = await readRepoFile(CATALOG_PATH);
+      if(!currentFile)throw new Error(CATALOG_PATH+" não encontrado no GitHub.");
       if (!currentResponse.ok) {
         const detail = await currentResponse.json().catch(() => ({}));
         throw new Error("Leitura do catálogo recusada (" + currentResponse.status + "): " + (detail.message || currentResponse.statusText));
       }
-      const currentFile = await currentResponse.json();
-      const binary = atob(String(currentFile.content || "").replace(/\s/g,""));
-      const bytes = Uint8Array.from(binary,character => character.charCodeAt(0));
-      const currentText = new TextDecoder().decode(bytes);
-      const currentData = JSON.parse(currentText);
+      const currentData = JSON.parse(decodeRepoFile(currentFile));
       const payload = {
         ...currentData,
         version:2,
@@ -327,36 +408,29 @@
         videos:Array.isArray(currentData.videos) ? currentData.videos : [],
         series:seriesItems.map(normalizeSeries)
       };
-      const encodedBytes = new TextEncoder().encode(JSON.stringify(payload,null,2));
-      let binaryOutput = "";
-      encodedBytes.forEach(byte => { binaryOutput += String.fromCharCode(byte); });
-      const content = btoa(binaryOutput);
-      setPublishStatus("Enviando catalog_series.json...");
-      const saveResponse = await fetch(url,{
-        method:"PUT",
-        headers:{...headers,"Content-Type":"application/json"},
-        body:JSON.stringify({
-          message:"Atualiza cadastro manual de séries do LUMITUBE",
-          content,
-          sha:currentFile.sha
-        })
-      });
-      const saved = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok) throw new Error("Publicação recusada (" + saveResponse.status + "): " + (saved.message || saveResponse.statusText));
-      setPublishStatus("Conferindo a publicação no GitHub...");
-      const verifyResponse = await fetch(url + "?ref=main&verify=" + Date.now(),{headers,cache:"no-store"});
-      if (!verifyResponse.ok) throw new Error("Não foi possível confirmar a publicação (" + verifyResponse.status + ").");
-      const verifiedFile = await verifyResponse.json();
-      const verifiedBinary = atob(String(verifiedFile.content || "").replace(/\s/g,""));
-      const verifiedBytes = Uint8Array.from(verifiedBinary,character => character.charCodeAt(0));
-      const verifiedData = JSON.parse(new TextDecoder().decode(verifiedBytes));
+      setPublishStatus("Publicando o catálogo exclusivo de séries...");
+      await writeRepoFile(CATALOG_PATH,JSON.stringify(payload,null,2),"Atualiza catálogo independente de séries do LUMITUBE");
+      setPublishStatus("Publicando mapa_links_series.json...");
+      await writeRepoFile(MAP_PATH,JSON.stringify(seriesLinks,null,2),"Atualiza mapa independente de links das séries");
+      setPublishStatus("Gerando arquivo separado de regras para o Netlify...");
+      await writeRepoFile(REDIRECTS_PATH,buildSeriesRedirects(),"Atualiza regras-fonte independentes de redirecionamento das séries");
+      setPublishStatus("Gerando lista_fantasia_series.txt...");
+      await writeRepoFile(LIST_PATH,buildSeriesFantasyList(),"Atualiza lista independente de links fantasia das séries");
+      setPublishStatus("Conferindo catálogo e mapa publicados...");
+      const verifiedFile=await readRepoFile(CATALOG_PATH);
+      const verifiedData=JSON.parse(decodeRepoFile(verifiedFile));
+      const verifiedMapFile=await readRepoFile(MAP_PATH);
+      const verifiedMap=JSON.parse(decodeRepoFile(verifiedMapFile));
       const expectedIds = seriesItems.map(item => item.id).sort();
       const actualIds = (verifiedData.series || []).map(item => String(item.id)).sort();
       if (JSON.stringify(expectedIds) !== JSON.stringify(actualIds)) throw new Error("A conferência encontrou diferenças nos IDs publicados.");
+      if (JSON.stringify(Object.keys(seriesLinks).sort()) !== JSON.stringify(Object.keys(verifiedMap).sort())) throw new Error("A conferência encontrou diferenças no mapa de links das séries.");
       localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(DRAFT_MAP_KEY);
       publishedCatalog = verifiedData;
-      setPublishStatus("SUCESSO: " + actualIds.length + " série(s) publicadas e confirmadas em catalog_series.json.");
-      setStatus("Publicação manual confirmada. O catálogo de séries foi atualizado no GitHub.");
+      seriesLinks = verifiedMap;
+      setPublishStatus("SUCESSO: "+actualIds.length+" série(s), "+Object.keys(verifiedMap).length+" link(s), mapa e regras-fonte independentes publicados. As regras ainda precisam ser incorporadas ao _redirects ativo do Netlify.");
+      setStatus("Catálogo de séries, mapa, lista fantasia e arquivo-fonte de redirecionamentos publicados separadamente.");
     } catch (error) {
       setPublishStatus("FALHA NA PUBLICAÇÃO: " + (error.message || String(error)));
     } finally {
