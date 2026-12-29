@@ -341,7 +341,7 @@
       const item = seriesItems.find(series => series.seasons.some(season => season.id === seasonId));
       if (!item) return;
       const season = item.seasons.find(entry => entry.id === seasonId);
-      const rawLines = String(new FormData(bulkForm).get("links") || "").split(/\\r?\\n/);
+      const rawLines = String(new FormData(bulkForm).get("links") || "").split(/\r?\n/);
       const format = String(new FormData(bulkForm).get("format") || "mkv").toLowerCase();
       const existingDriveUrls = new Set(Object.values(seriesLinks).map(value => String(value).trim()));
       let number = nextEpisodeNumber(season);
