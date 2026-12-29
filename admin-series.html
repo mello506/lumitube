@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <title>LUMITUBE · Administração de séries</title>
   <link rel="stylesheet" href="./styles.css?v=20261228v8">
-  <link rel="stylesheet" href="./series-admin.css?v=20261229b3">
+  <link rel="stylesheet" href="./series-admin.css?v=20261229b4">
 </head>
 <body class="series-admin-page">
   <main class="series-admin-shell">
@@ -48,7 +48,22 @@
       </form>
     </section>
 
-    <section class="series-admin-panel">
+        <section class="series-admin-panel series-bulk-import-panel">
+      <div class="series-panel-heading"><div><p class="eyebrow">IMPORTAÇÃO EM LOTE</p><h2>Importar lista completa de episódios</h2></div><span class="series-manual-label">LISTA OU TXT</span></div>
+      <p class="small-note">Selecione a série e a temporada. Cole os links do Google Drive, um por linha, ou escolha um arquivo .TXT com a lista completa.</p>
+      <form id="bulkEpisodeForm" class="series-bulk-import-form">
+        <div class="series-bulk-selects">
+          <label>Série<select id="bulkSeriesSelect" required><option value="">Selecione a série</option></select></label>
+          <label>Temporada<select id="bulkSeasonSelect" required><option value="">Selecione a temporada</option></select></label>
+          <label>Formato<select id="bulkEpisodeFormat"><option value="mkv">MKV</option><option value="mp4">MP4</option></select></label>
+        </div>
+        <label>Importar arquivo TXT<input id="bulkImportFile" type="file" accept=".txt,text/plain"></label>
+        <label>Ou cole a lista de links<textarea id="bulkEpisodeLinks" rows="9" placeholder="Um link do Google Drive por linha.&#10;Opcional: Título | link"></textarea></label>
+        <button class="button button-primary" type="submit">Importar episódios para a temporada</button>
+      </form>
+    </section>
+
+<section class="series-admin-panel">
       <div class="series-panel-heading">
         <div><p class="eyebrow">ACERVO DE SÉRIES</p><h2>Séries cadastradas</h2></div>
         <input id="seriesSearch" class="series-search" type="search" placeholder="Pesquisar série..." autocomplete="off">
@@ -65,10 +80,10 @@
       <label>Token GitHub do administrador<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
       <button class="button button-primary" id="publishSeries" type="button">Publicar séries no GitHub</button>
       <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando publicação manual.</p>
-      <p class="small-note">A publicação manual atualiza somente os arquivos próprios das séries: catálogo, mapa, lista fantasia e redirects_series.txt. O _redirects ativo dos filmes não é alterado. Para ativar os novos endereços no Netlify, as regras de redirects_series.txt deverão ser incorporadas ao _redirects principal em uma publicação controlada. Para adicionar uma temporada inteira, cole todos os links do Drive no campo de inclusão em lote, um endereço por linha.</p>
+      <p class="small-note">A publicação manual atualiza somente os arquivos próprios das séries: catálogo, mapa, lista fantasia e redirects_series.txt. O _redirects ativo dos filmes não é alterado. Para ativar os novos endereços no Netlify, as regras de redirects_series.txt deverão ser incorporadas ao _redirects principal em uma publicação controlada. A importação em lote fica no painel destacado acima da lista de séries. Aceita links colados ou arquivo TXT.</p>
     </section>
     <p id="seriesAdminStatus" class="series-admin-status" role="status" aria-live="polite"></p>
   </main>
-  <script src="./series-admin.js?v=20261229b5" defer></script>
+  <script src="./series-admin.js?v=20261229b6" defer></script>
 </body>
 </html>
