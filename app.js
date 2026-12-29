@@ -148,8 +148,8 @@
     const episodeCount=seasons.reduce((n,item)=>n+(item.episodes||[]).length,0);
     const seasonOptions=seasons.map(item=>'<option value="'+Number(item.number)+'" '+(Number(item.number)===Number(season?.number)?'selected':'')+'>Temporada T'+String(item.number).padStart(2,"0")+'</option>').join("");
     const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
-    const cards=episodes.map(episode=>'<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><span class="series-episode-number">E'+String(episode.number).padStart(2,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?'–'+String(episode.number_end).padStart(2,"0"):'')+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>').join("");
-    const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar às séries</button>';
+    const cards=episodes.map(episode=>'<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><span class="series-episode-number">E'+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?'–'+String(episode.number_end).padStart(3,"0"):'')+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>').join("");
+    const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar ao catálogo</button>';
     return '<div class="collection-page-toolbar">'+back+'</div>'+
       '<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">'+categoryLabel+'</span><h2>'+escapeHtml(series.title)+'</h2>'+description+'<span class="collection-film-count">'+episodeCount+(episodeCount===1?' arquivo':' arquivos')+'</span></div></section>'+
       '<section class="collection-posters-section series-episodes-section"><div class="series-season-picker"><h2>Temporadas e episódios</h2><select id="publicSeriesSeason" aria-label="Selecionar temporada" '+(seasons.length?'':'disabled')+'>'+ (seasonOptions||'<option>Sem temporadas</option>')+'</select></div>'+
@@ -207,7 +207,7 @@
     $("resultsToolbar").classList.toggle("hidden",!showResults);
     $("emptyState").classList.toggle("hidden",!showResults||(showCollectionDetail?collectionItems.length>0:videos.length>0));
     $("resultCount").textContent=showSeriesDetail
-      ? (selectedSeries.seasons||[]).reduce((n,season)=>n+(season.episodes||[]).length,0)+" episódios"
+      ? (selectedSeries.seasons||[]).reduce((n,season)=>n+(season.episodes||[]).length,0)+" arquivos"
       : showCollectionDetail?collectionItems.length+(collectionItems.length===1?" conteúdo":" conteúdos"):showResults?videos.length+(videos.length===1?" vídeo":" vídeos"):"";
     const hasCatalog=seriesMode?pool.length>0:allVideos().length>0;
     $("emptyState").querySelector("h3").textContent=hasCatalog?"Nenhum conteúdo encontrado":(IS_ADMIN?"Biblioteca pronta para cadastro":"Biblioteca em preparação");
