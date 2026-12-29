@@ -234,8 +234,8 @@
       const poster=v.poster
         ? '<img src="'+escapeHtml(v.poster)+'" alt="'+escapeHtml(v.title)+'" loading="lazy" onerror="this.remove()">'
         : '<div class="featured-poster-placeholder"><span>▶</span><strong>'+escapeHtml(displayVideoTitle(v))+'</strong></div>';
-      const action=v.type==="FILMES"?'data-play':'data-open-series';
-      return '<article class="featured-card" '+action+'="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3></div></article>';
+      const action=v.type==="FILMES"?'data-play="'+escapeHtml(v.id)+'"':'data-open-series="'+escapeHtml(v.id)+'" data-series-type="'+escapeHtml(v.type)+'"';
+      return '<article class="featured-card" '+action+'><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3></div></article>';
     };
     $("featuredMovies").innerHTML=movies.map(card).join("");
     $("featuredSeries").innerHTML=series.map(card).join("");
@@ -1334,6 +1334,17 @@
   $("adminNext").addEventListener("click",()=>{adminPage+=1;renderAdminList();});
 
   $("featuredHome").addEventListener("click",event=>{
+    const seriesCard=event.target.closest("[data-open-series]");
+    if(seriesCard){
+      activeMain="SERIES";
+      activeSeriesType=seriesCard.dataset.seriesType||"SERIES";
+      activeMode="series";
+      activeValue=seriesCard.dataset.openSeries;
+      activeSeasonNumber=1;
+      activeView="results";
+      render();
+      return;
+    }
     const card=event.target.closest("[data-play]");
     if(card)playVideo(card.dataset.play);
   });
