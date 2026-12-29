@@ -44,7 +44,7 @@
   }
   function getArray(data) {
     if (Array.isArray(data)) return data;
-    for (const key of ["videos","records","items","episodes","links","catalog"]) {
+    for (const key of ["videos","records","items","episodes","links","catalog","works","entries","files"]) {
       if (Array.isArray(data && data[key])) return data[key];
     }
     return [];
@@ -134,11 +134,18 @@
       remoteMap=cleanObject(await fetchJson(RAW_BASE+category.map));
       works=remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
       catalogReady=true;
-      const saved=loadDraft();
-      if(saved && activeCategory.code===category.code) {
-        // O rascunho local é reaproveitado somente para a mesma categoria.
+      const saved=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+      if(saved && saved.category===category.code) {
+        activeCategory=category;
+        works=Array.isArray(saved.works)?saved.works:remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
+        remoteMap=cleanObject(saved.remoteMap)||remoteMap;
+        imported=saved.imported||null;
+        importedRecords=Array.isArray(saved.importedRecords)?saved.importedRecords:[];
       } else {
+        activeCategory=category;
         works=remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
+        imported=null;
+        importedRecords=[];
       }
       render();
       status("Acervo "+category.label+" carregado. Os dados ainda não foram publicados.");
@@ -316,7 +323,7 @@
       publishStatus("Preparando catálogo "+activeCategory.catalog+"...");
       const payload=buildCatalogPayload();
       const currentMap=cleanObject(JSON.parse((await readFile(activeCategory.map))?.text||"{}"));
-      const finalMap={...currentMap,...cleanObject(imported.map),...remoteMap};
+      const finalMap={...remoteMap,...currentMap,...cleanObject(imported.map)};
       const currentList=(await readFile(activeCategory.list))?.text||"";
       const currentRedirects=(await readFile(activeCategory.redirects))?.text||"";
       const finalList=mergeLines(mergeLines(currentList,imported.list),Object.keys(finalMap).join("\n"));
