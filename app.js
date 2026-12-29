@@ -196,6 +196,8 @@
     let videos=[];
     if(searching) {
       videos=pool.filter(v=>[v.title,v.year,v.collection,v.genre,v.description].join(" ").toLocaleLowerCase("pt-BR").includes(query));
+    } else if(activeView==="results" && activeMode==="catalog") {
+      videos=pool.slice();
     } else if(activeView==="results" && activeValue && activeMode!=="series") {
       videos=pool.filter(v=>activeMode==="collection"?v.collection===activeValue:activeMode==="genre"?v.genre===activeValue:activeMode==="letter"?v.letter===activeValue:false);
     }
@@ -292,7 +294,18 @@
       (options.length?choices:'<div class="selection-empty">Ainda não há opções cadastradas nesta categoria.</div>');
   }
 
-  function selectMain(main){activeMain=main;activeMode="";activeValue="";activeView="home";if(main==="SERIES")activeSeriesType="SERIES";render();}
+  function selectMain(main){
+    if(main==="FILMES"){
+      activeMain="FILMES";activeMode="";activeValue="";activeView="home";
+    }else{
+      activeMain="SERIES";
+      activeSeriesType=["SERIES","DESENHOS","ANIMES","NOVELAS"].includes(main)?main:"SERIES";
+      activeMode="catalog";activeValue="";activeView="results";
+    }
+    activeSeasonNumber=1;
+    activeCollectionSeriesId="";
+    render();
+  }
   function selectMode(mode){activeMode=mode;activeValue="";activeView="chooser";render();}
 
   let adminPage = 0;
@@ -1379,7 +1392,7 @@
     const backCollection=event.target.closest("[data-back-collection-series]");
     if(backCollection){activeCollectionSeriesId="";render();return;}
     const backSeries=event.target.closest("[data-back-series]");
-    if(backSeries){activeMode="";activeValue="";activeView="home";render();return;}
+    if(backSeries){activeMode="catalog";activeValue="";activeView="results";activeSeasonNumber=1;render();return;}
     const close = event.target.closest("[data-close-collection]");
     if (close) { closeCollectionTab(); return; }
     const card = event.target.closest("[data-play]");
@@ -1437,7 +1450,7 @@
   $("mainNav").addEventListener("click",e=>{const b=e.target.closest("[data-main]");if(b)selectMain(b.dataset.main);});
   $("subNav").addEventListener("click",e=>{
     const t=e.target.closest("[data-series-type]");
-    if(t){activeSeriesType=t.dataset.seriesType;activeMode="";activeValue="";activeView="home";render();}
+    if(t){activeSeriesType=t.dataset.seriesType;activeMain="SERIES";activeMode="catalog";activeValue="";activeView="results";activeSeasonNumber=1;activeCollectionSeriesId="";render();}
   });
   $("detailNav").addEventListener("click",e=>{const m=e.target.closest("[data-mode]");if(m)selectMode(m.dataset.mode);});
   $("selectionView").addEventListener("click",e=>{
