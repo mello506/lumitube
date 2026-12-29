@@ -4,86 +4,94 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10131b">
-  <title>LUMITUBE · Administração de séries</title>
+  <title>LUMITUBE · Administração de séries e episódios</title>
   <link rel="stylesheet" href="./styles.css?v=20261228v8">
-  <link rel="stylesheet" href="./series-admin.css?v=20261229b4">
+  <link rel="stylesheet" href="./series-admin.css?v=20261229c1">
 </head>
 <body class="series-admin-page">
   <main class="series-admin-shell">
     <header class="series-admin-header">
       <div>
-        <p class="eyebrow">LUMITUBE · CONTROLE SEPARADO</p>
-        <h1>Administração de séries</h1>
-        <p>Cadastro de séries, temporadas e episódios, com inclusão de episódios em lote.</p>
+        <p class="eyebrow">LUMITUBE · PAINEL ÚNICO</p>
+        <h1>Administração de séries e episódios</h1>
+        <p>Um único painel para SRS, DSH, ANM e NVL. A categoria é identificada pelo marcador da obra.</p>
       </div>
       <a class="button button-outline" href="./?modo=admin">← Central de administração</a>
     </header>
 
     <section class="series-admin-summary">
-      <article><span>SÉRIES CADASTRADAS</span><strong id="seriesTotal">0</strong></article>
+      <article><span>OBRAS NA CATEGORIA</span><strong id="seriesTotal">0</strong></article>
       <article><span>TEMPORADAS</span><strong id="seasonTotal">0</strong></article>
-      <article><span>EPISÓDIOS</span><strong id="episodeTotal">0</strong></article>
+      <article><span>ARQUIVOS / LINKS</span><strong id="episodeTotal">0</strong></article>
     </section>
 
     <section class="series-admin-panel">
       <div class="series-panel-heading">
-        <div><p class="eyebrow">CADASTRO MANUAL</p><h2 id="seriesFormHeading">Nova série</h2></div>
-        <span id="seriesFormId" class="series-id-label">Novo ID automático</span>
+        <div><p class="eyebrow">1 · IDENTIFICAÇÃO DA OBRA</p><h2>Marcador recebido do UP</h2></div>
+        <span id="seriesFormId" class="series-id-label">Aguardando marcador</span>
+      </div>
+      <label class="series-wide-label">Marcador da obra
+        <input id="seriesId" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Ex.: DSH-00000001">
+      </label>
+      <div id="categoryDetected" class="series-import-status">Digite o marcador para identificar automaticamente SRS, DSH, ANM ou NVL.</div>
+    </section>
+
+    <section class="series-admin-panel series-bulk-import-panel">
+      <div class="series-panel-heading">
+        <div><p class="eyebrow">2 · PRODUTOS DO UP</p><h2>Importar os quatro arquivos preparados</h2></div>
+        <span class="series-manual-label">IMPORTAÇÃO</span>
+      </div>
+      <p class="small-note">Selecione juntos os quatro produtos da categoria identificada pelo marcador. O painel reconhece os nomes e não altera o _redirects ativo do Netlify.</p>
+      <label class="series-wide-label">Arquivos do UP
+        <input id="upImportFiles" type="file" accept=".json,.txt,application/json,text/plain" multiple>
+      </label>
+      <div id="upImportSummary" class="series-import-status">Nenhum arquivo importado.</div>
+      <div id="upEpisodePreview" class="series-import-preview"></div>
+    </section>
+
+    <section class="series-admin-panel">
+      <div class="series-panel-heading">
+        <div><p class="eyebrow">3 · DADOS EDITORIAIS</p><h2 id="seriesFormHeading">Cadastro da obra</h2></div>
+        <span class="series-manual-label">METADADOS</span>
       </div>
       <form id="seriesForm" class="series-form">
-        <input id="seriesId" type="hidden">
-        <label>Título da série<input id="seriesTitle" required maxlength="140" placeholder="Nome da série"></label>
+        <label>Título<input id="seriesTitle" required maxlength="140" placeholder="Nome da obra"></label>
         <div class="series-form-row">
           <label>Ano<input id="seriesYear" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="2026"></label>
-          <label>Gêneros<input id="seriesGenres" maxlength="160" placeholder="Drama, ação, ficção..."></label>
+          <label>Gêneros<input id="seriesGenres" maxlength="240" placeholder="Aventura, comédia, fantasia..."></label>
         </div>
         <label>URL da capa vertical<input id="seriesPoster" type="url" placeholder="https://..."></label>
         <label>URL da fanart horizontal<input id="seriesFanart" type="url" placeholder="https://..."></label>
-        <label>Descrição<textarea id="seriesDescription" rows="3" maxlength="1000" placeholder="Descrição da série"></textarea></label>
-        <label>Coleção compartilhada<select id="seriesCollection"><option value="">Sem coleção</option></select><small>Reúne esta série com filmes, desenhos e outros conteúdos na mesma coleção.</small></label>
+        <label>Descrição / sinopse<textarea id="seriesDescription" rows="4" maxlength="1200" placeholder="Descrição da obra"></textarea></label>
+        <label>Coleção compartilhada<select id="seriesCollection"><option value="">Sem coleção</option></select><small>Uma obra pode pertencer a uma coleção compartilhada com outros conteúdos do LUMITUBE.</small></label>
+        <label class="series-featured-toggle"><input id="seriesFeatured" type="checkbox"> Incluir nos destaques da página inicial</label>
         <div class="series-form-actions">
-          <button class="button button-primary" type="submit" id="saveSeries">Salvar série no rascunho</button>
-          <button class="button button-outline" type="button" id="newSeries">Limpar / Nova série</button>
+          <button class="button button-primary" type="submit" id="saveSeries">Salvar obra no rascunho</button>
+          <button class="button button-outline" type="button" id="newSeries">Limpar / Nova obra</button>
         </div>
       </form>
     </section>
 
-        <section class="series-admin-panel series-bulk-import-panel">
-      <div class="series-panel-heading"><div><p class="eyebrow">IMPORTAÇÃO EM LOTE</p><h2>Importar lista completa de episódios</h2></div><span class="series-manual-label">LISTA OU TXT</span></div>
-      <p class="small-note">Selecione a série e a temporada. Cole os links do Google Drive, um por linha, ou escolha um arquivo .TXT com a lista completa.</p>
-      <form id="bulkEpisodeForm" class="series-bulk-import-form">
-        <div class="series-bulk-selects">
-          <label>Série<select id="bulkSeriesSelect" required><option value="">Selecione a série</option></select></label>
-          <label>Temporada<select id="bulkSeasonSelect" required><option value="">Selecione a temporada</option></select></label>
-          <label>Formato<select id="bulkEpisodeFormat"><option value="mkv">MKV</option><option value="mp4">MP4</option></select></label>
-        </div>
-        <label>Importar arquivo TXT<input id="bulkImportFile" type="file" accept=".txt,text/plain"></label>
-        <label>Ou cole a lista de links<textarea id="bulkEpisodeLinks" rows="9" placeholder="Um link do Google Drive por linha.&#10;Opcional: Título | link"></textarea></label>
-        <button class="button button-primary" type="submit">Importar episódios para a temporada</button>
-      </form>
-    </section>
-
-<section class="series-admin-panel">
+    <section class="series-admin-panel">
       <div class="series-panel-heading">
-        <div><p class="eyebrow">ACERVO DE SÉRIES</p><h2>Séries cadastradas</h2></div>
-        <input id="seriesSearch" class="series-search" type="search" placeholder="Pesquisar série..." autocomplete="off">
+        <div><p class="eyebrow">ACERVO DA CATEGORIA</p><h2>Obras cadastradas</h2></div>
+        <input id="seriesSearch" class="series-search" type="search" placeholder="Pesquisar obra ou marcador..." autocomplete="off">
       </div>
-      <p class="small-note">Cada episódio terá um link fantasia próprio, separado do link real do Google Drive. Informe o endereço do Drive e escolha MKV ou MP4; o LUMITUBE gera o endereço fantasia automaticamente.</p>
-      <div id="seriesList" class="series-list"><p class="small-note">Carregando catálogo...</p></div>
+      <div id="seriesList" class="series-list"><p class="small-note">Identifique uma categoria para carregar o acervo.</p></div>
     </section>
 
     <section class="series-admin-panel series-publish-panel">
       <div class="series-panel-heading">
-        <div><p class="eyebrow">PUBLICAÇÃO MANUAL</p><h2>Publicar catálogo de séries</h2></div>
-        <span class="series-manual-label">MANUAL</span>
+        <div><p class="eyebrow">4 · PUBLICAÇÃO MANUAL</p><h2>Enviar produtos ao GitHub</h2></div>
+        <span class="series-manual-label">GITHUB</span>
       </div>
       <label>Token GitHub do administrador<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
-      <button class="button button-primary" id="publishSeries" type="button">Publicar séries no GitHub</button>
-      <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando publicação manual.</p>
-      <p class="small-note">A publicação manual atualiza somente os arquivos próprios das séries: catálogo, mapa, lista fantasia e redirects_series.txt. O _redirects ativo dos filmes não é alterado. Para ativar os novos endereços no Netlify, as regras de redirects_series.txt deverão ser incorporadas ao _redirects principal em uma publicação controlada. A importação em lote fica no painel destacado acima da lista de séries. Aceita links colados ou arquivo TXT.</p>
+      <button class="button button-primary" id="publishSeries" type="button" disabled>Publicar categoria no GitHub</button>
+      <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando importação e cadastro.</p>
+      <p class="small-note">A publicação atualiza somente os quatro arquivos próprios da categoria identificada: catálogo, mapa, lista fantasia e redirects_*.txt. O arquivo _redirects principal do Netlify permanece intacto. A publicação no Netlify não é automática.</p>
     </section>
     <p id="seriesAdminStatus" class="series-admin-status" role="status" aria-live="polite"></p>
   </main>
-  <script src="./series-admin.js?v=20261229b6" defer></script>
+  <script src="./series-admin.js?v=20261229c1" defer></script>
 </body>
 </html>
