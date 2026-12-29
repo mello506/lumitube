@@ -300,7 +300,7 @@
       const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim() || previousDriveUrl;
       episode.number = newNumber;
       episode.format = row.querySelector("[data-episode-format]").value;
-      if (previousDriveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber,episode.format);
+      if (previousDriveUrl || driveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber,episode.format);
       episode.duration = row.querySelector("[data-episode-duration]").value.trim();
       if (!episode.title || !episode.url) return setStatus("Informe título e link fantasia do episódio.",true);
       if (driveUrl) seriesLinks[episode.url] = driveUrl;
@@ -417,14 +417,14 @@
         videos:Array.isArray(currentData.videos) ? currentData.videos : [],
         series:seriesItems.map(normalizeSeries)
       };
-      setPublishStatus("Publicando o catálogo exclusivo de séries...");
-      await writeRepoFile(CATALOG_PATH,JSON.stringify(payload,null,2),"Atualiza catálogo independente de séries do LUMITUBE");
-      setPublishStatus("Publicando mapa_links_series.json...");
+      setPublishStatus("Publicando primeiro o mapa independente das séries...");
       await writeRepoFile(MAP_PATH,JSON.stringify(seriesLinks,null,2),"Atualiza mapa independente de links das séries");
       setPublishStatus("Gerando arquivo separado de regras para o Netlify...");
       await writeRepoFile(REDIRECTS_PATH,buildSeriesRedirects(),"Atualiza regras-fonte independentes de redirecionamento das séries");
       setPublishStatus("Gerando lista_fantasia_series.txt...");
       await writeRepoFile(LIST_PATH,buildSeriesFantasyList(),"Atualiza lista independente de links fantasia das séries");
+      setPublishStatus("Publicando o catálogo de séries por último...");
+      await writeRepoFile(CATALOG_PATH,JSON.stringify(payload,null,2),"Atualiza catálogo independente de séries do LUMITUBE");
       setPublishStatus("Conferindo catálogo e mapa publicados...");
       const verifiedFile=await readRepoFile(CATALOG_PATH);
       const verifiedData=JSON.parse(decodeRepoFile(verifiedFile));
