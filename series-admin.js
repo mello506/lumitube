@@ -288,11 +288,15 @@
       if (!item || !row) return;
       const season = item.seasons.find(entry => entry.episodes.some(ep => ep.id === target.dataset.saveEpisode));
       const episode = season.episodes.find(ep => ep.id === target.dataset.saveEpisode);
-      episode.number = Math.max(1,Number(row.querySelector("[data-episode-number]").value) || 1);
+      const oldNumber = episode.number;
+      const newNumber = Math.max(1,Number(row.querySelector("[data-episode-number]").value) || 1);
+      if (season.episodes.some(ep => ep.id !== episode.id && Number(ep.number) === newNumber)) return setStatus("Este número de episódio já existe nesta temporada.",true);
       episode.title = row.querySelector("[data-episode-title]").value.trim();
       const oldFantasyUrl = episode.url;
-      const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim();
-      episode.url = row.querySelector("[data-episode-url]").value.trim();
+      const previousDriveUrl = seriesLinks[oldFantasyUrl] || "";
+      const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim() || previousDriveUrl;
+      episode.number = newNumber;
+      if (previousDriveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber);
       episode.duration = row.querySelector("[data-episode-duration]").value.trim();
       if (!episode.title || !episode.url) return setStatus("Informe título e link fantasia do episódio.",true);
       if (driveUrl) seriesLinks[episode.url] = driveUrl;
