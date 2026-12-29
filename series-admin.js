@@ -177,6 +177,15 @@
     $("seasonTotal").textContent = seasons.toLocaleString("pt-BR");
     $("episodeTotal").textContent = episodes.toLocaleString("pt-BR");
 
+    const bulkSeries = $("bulkSeriesSelect");
+    const bulkSeason = $("bulkSeasonSelect");
+    const oldSeries = bulkSeries.value;
+    const oldSeason = bulkSeason.value;
+    bulkSeries.innerHTML = '<option value="">Selecione a série</option>' + seriesItems.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + '</option>').join("");
+    if (seriesItems.some(item => item.id === oldSeries)) bulkSeries.value = oldSeries;
+    const chosenBulkSeries = seriesItems.find(item => item.id === bulkSeries.value);
+    bulkSeason.innerHTML = '<option value="">Selecione a temporada</option>' + (chosenBulkSeries ? chosenBulkSeries.seasons : []).map(season => '<option value="' + escapeHtml(season.id) + '">Temporada T' + String(season.number).padStart(2,"0") + '</option>').join("");
+    if (chosenBulkSeries && chosenBulkSeries.seasons.some(season => season.id === oldSeason)) bulkSeason.value = oldSeason;
     $("seriesList").innerHTML = filtered.length ? filtered.map(item => {
       const poster = item.poster ? '<img src="' + escapeHtml(item.poster) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "";
       const seasonMarkup = item.seasons.length ? item.seasons.map(season => {
@@ -204,11 +213,7 @@
             '<input name="duration" maxlength="20" placeholder="Duração">' +
             '<button class="button button-primary" type="submit">Adicionar episódio</button>' +
           '</form>' +
-          '<form class="series-bulk-episodes" data-bulk-add-episodes="' + escapeHtml(season.id) + '">' +
-            '<label>Adicionar vários episódios de uma vez <small>Cole um link do Google Drive por linha. Opcional: Título | link</small></label>' +
-            '<textarea name="links" rows="7" placeholder="https://drive.google.com/file/d/ID_DO_VIDEO_01/view&#10;https://drive.google.com/file/d/ID_DO_VIDEO_02/view" required></textarea>' +
-            '<div class="series-bulk-actions"><select name="format" aria-label="Formato dos episódios"><option value="mkv" selected>Todos em MKV</option><option value="mp4">Todos em MP4</option></select><button class="button button-primary" type="submit">Adicionar lista completa</button></div>' +
-          '</form></section>';
+          '</section>';
       }).join("") : '<p class="series-empty">Esta série ainda não tem temporadas.</p>';
       return '<article class="series-card" data-series-card="' + escapeHtml(item.id) + '">' +
         '<div class="series-card-top"><div class="series-card-title">' + poster + '<div><h3>' + escapeHtml(item.title) + (item.year ? ' (' + escapeHtml(item.year) + ')' : '') + '</h3><p>' + escapeHtml(item.id + (item.genres ? ' · ' + item.genres : '')) + '</p></div></div>' +
@@ -247,6 +252,45 @@
 
   $("newSeries").addEventListener("click", resetForm);
   $("seriesSearch").addEventListener("input", render);
+  $("bulkSeriesSelect").addEventListener("change", () => { $("bulkSeasonSelect").value = ""; render(); });
+  $("bulkImportFile").addEventListener("change", async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try { $("bulkEpisodeLinks").value = await file.text(); setStatus("Arquivo " + file.name + " carregado. Confira série e temporada e clique em Importar episódios."); }
+    catch (_) { setStatus("Não foi possível ler o arquivo selecionado.", true); }
+  });
+  $("bulkEpisodeForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const item = seriesItems.find(entry => entry.id === $("bulkSeriesSelect").value);
+    const season = item && item.seasons.find(entry => entry.id === $("bulkSeasonSelect").value);
+    if (!item) return setStatus("Selecione a série.", true);
+    if (!season) return setStatus("Selecione a temporada.", true);
+    const result = addBulkEpisodes(item, season, $("bulkEpisodeLinks").value, $("bulkEpisodeFormat").value);
+    if (result.added) { $("bulkEpisodeLinks").value = ""; $("bulkImportFile").value = ""; }
+  });
+  function addBulkEpisodes(item, season, sourceText, selectedFormat) {
+    const lines = String(sourceText || "").split(/\\r?\\n/);
+    const format = String(selectedFormat || "mkv").toLowerCase();
+    const known = new Set(Object.values(seriesLinks).map(value => String(value).trim()));
+    let number = nextEpisodeNumber(season), added = 0;
+    const errors = [];
+    for (let i=0;i<lines.length;i++) {
+      const line=lines[i].trim();
+      if (!line || line.startsWith("#")) continue;
+      const split=line.indexOf("|");
+      const title=split>=0 ? line.slice(0,split).trim() : "";
+      const driveUrl=split>=0 ? line.slice(split+1).trim() : line;
+      try { const u=new URL(driveUrl); if (!/^https?:$/.test(u.protocol)) throw Error(); }
+      catch (_) { errors.push(i+1); continue; }
+      if (known.has(driveUrl)) { errors.push(i+1+" (repetido)"); continue; }
+      const episode={id:season.id+"-E"+String(number).padStart(3,"0"),number,title:title||("Episódio "+String(number).padStart(3,"0")),url:makeEpisodeFantasyUrl(item,season,number,format),format,duration:""};
+      seriesLinks[episode.url]=driveUrl; known.add(driveUrl); season.episodes.push(episode); number++; added++;
+    }
+    if (!added) { setStatus("Nenhum episódio importado. Confira o arquivo: um link por linha.",true); return {added:0}; }
+    season.episodes.sort((x,y)=>x.number-y.number); saveDraft();
+    setStatus(added+" episódio(s) importado(s) para "+item.title+", T"+String(season.number).padStart(2,"0")+"."+(errors.length?" Linhas ignoradas: "+errors.join(", ")+".":""));
+    return {added};
+  }
 
   $("seriesList").addEventListener("click", event => {
     const target = event.target.closest("button");
@@ -334,61 +378,6 @@
   });
 
   $("seriesList").addEventListener("submit", event => {
-    const bulkForm = event.target.closest("[data-bulk-add-episodes]");
-    if (bulkForm) {
-      event.preventDefault();
-      const seasonId = bulkForm.dataset.bulkAddEpisodes;
-      const item = seriesItems.find(series => series.seasons.some(season => season.id === seasonId));
-      if (!item) return;
-      const season = item.seasons.find(entry => entry.id === seasonId);
-      const rawLines = String(new FormData(bulkForm).get("links") || "").split(/\r?\n/);
-      const format = String(new FormData(bulkForm).get("format") || "mkv").toLowerCase();
-      const existingDriveUrls = new Set(Object.values(seriesLinks).map(value => String(value).trim()));
-      let number = nextEpisodeNumber(season);
-      let added = 0;
-      const errors = [];
-      for (let index = 0; index < rawLines.length; index++) {
-        const line = rawLines[index].trim();
-        if (!line) continue;
-        let title = "";
-        let driveUrl = line;
-        const separator = line.indexOf("|");
-        if (separator >= 0) {
-          title = line.slice(0, separator).trim();
-          driveUrl = line.slice(separator + 1).trim();
-        }
-        try {
-          const parsed = new URL(driveUrl);
-          if (!/^https?:$/.test(parsed.protocol)) throw new Error("URL inválida");
-        } catch (_) {
-          errors.push("linha " + (index + 1));
-          continue;
-        }
-        if (existingDriveUrls.has(driveUrl)) {
-          errors.push("linha " + (index + 1) + " (link repetido)");
-          continue;
-        }
-        const episode = {
-          id:season.id + "-E" + String(number).padStart(3,"0"),
-          number,
-          title:title || ("Episódio " + String(number).padStart(3,"0")),
-          url:makeEpisodeFantasyUrl(item,season,number,format),
-          format,
-          duration:""
-        };
-        seriesLinks[episode.url] = driveUrl;
-        existingDriveUrls.add(driveUrl);
-        season.episodes.push(episode);
-        number++;
-        added++;
-      }
-      if (!added) return setStatus("Nenhum episódio foi adicionado. Confira os links; use um endereço por linha.", true);
-      season.episodes.sort((a,b) => a.number - b.number);
-      saveDraft();
-      bulkForm.reset();
-      setStatus(added + " episódio(s) adicionado(s) ao rascunho." + (errors.length ? " Linhas ignoradas: " + errors.join(", ") + "." : ""));
-      return;
-    }
     const form = event.target.closest("[data-add-episode]");
     if (!form) return;
     event.preventDefault();
