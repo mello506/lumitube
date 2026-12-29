@@ -522,7 +522,7 @@
     if (isFantasyUrl(url) && resolvedUrl === url) {
       return {
         type: "error",
-        message: "Link fantasia não localizado. O arquivo mapa_links.json precisa estar publicado na raiz do site do LUMITUBE."
+        message: "Link fantasia não localizado. Verifique o mapa independente da categoria correspondente na raiz do LUMITUBE."
       };
     }
 
