@@ -2,497 +2,390 @@
   "use strict";
 
   const REPO = "mello506/lumitube";
-  const CATALOG_PATH = "catalog_series.json";
-  const MAP_PATH = "mapa_links_series.json";
-  const REDIRECTS_PATH = "redirects_series.txt";
-  const LIST_PATH = "lista_fantasia_series.txt";
+  const RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/main/";
   const RESOLVER_BASE = "https://lumitube-resolver.netlify.app";
-  const DRAFT_KEY = "lumitube_series_admin_draft_v1";
-  const DRAFT_MAP_KEY = "lumitube_series_map_draft_v1";
-  const SEQUENCE_KEY = "lumitube_series_last_id_v1";
-  const $ = (id) => document.getElementById(id);
-  let publishedCatalog = {version:2,category:"SERIES",videos:[],series:[]};
-  let seriesItems = [];
-  let seriesLinks = {};
-  let catalogLoaded = false;
+  const DRAFT_KEY = "lumitube_unified_series_admin_draft_v2";
+  const CATEGORY = {
+    SRS: {code:"SRS",type:"SERIES",label:"Séries",catalog:"catalog_series.json",map:"mapa_links_series.json",list:"lista_fantasia_series.txt",redirects:"redirects_series.txt"},
+    DSH: {code:"DSH",type:"DESENHOS",label:"Desenhos",catalog:"catalog_desenhos.json",map:"mapa_links_desenhos.json",list:"lista_fantasia_desenhos.txt",redirects:"redirects_desenhos.txt"},
+    ANM: {code:"ANM",type:"ANIMES",label:"Animes",catalog:"catalog_animes.json",map:"mapa_links_animes.json",list:"lista_fantasia_animes.txt",redirects:"redirects_animes.txt"},
+    NVL: {code:"NVL",type:"NOVELAS",label:"Novelas",catalog:"catalog_novelas.json",map:"mapa_links_novelas.json",list:"lista_fantasia_novelas.txt",redirects:"redirects_novelas.txt"}
+  };
+  const $ = id => document.getElementById(id);
+  let activeCategory = null;
+  let remoteCatalog = {version:2,videos:[],series:[]};
+  let remoteMap = {};
+  let works = [];
+  let imported = null;
+  let importedRecords = [];
+  let catalogReady = false;
 
   function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-    })[char]);
+    return String(value ?? "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
   }
-
-  function setStatus(message, isError = false) {
-    const node = $("seriesAdminStatus");
-    node.textContent = message;
-    node.classList.toggle("error", isError);
+  function status(message,error=false) {
+    const node=$("seriesAdminStatus");
+    node.textContent=message;
+    node.classList.toggle("error",error);
   }
-
-  function setPublishStatus(message) {
-    $("seriesPublishStatus").textContent = message;
+  function publishStatus(message) { $("seriesPublishStatus").textContent=message; }
+  function categoryFromMarker(marker) {
+    const match=String(marker||"").trim().toUpperCase().match(/^(SRS|DSH|ANM|NVL)-/);
+    return match ? CATEGORY[match[1]] : null;
   }
-
+  function validMarker(marker,category) {
+    const pattern = category.code==="DSH" ? /^DSH-\d{8}$/ :
+      category.code==="SRS" ? /^SRS-\d{9}$/ :
+      category.code==="ANM" ? /^ANM-.{1,24}$/ : /^NVL-.{1,24}$/;
+    return pattern.test(marker);
+  }
+  function cleanObject(value) {
+    return value && typeof value==="object" && !Array.isArray(value) ? value : {};
+  }
+  function getArray(data) {
+    if (Array.isArray(data)) return data;
+    for (const key of ["videos","records","items","episodes","links","catalog"]) {
+      if (Array.isArray(data && data[key])) return data[key];
+    }
+    return [];
+  }
+  function parseEpisodeMarker(value) {
+    const match=String(value||"").match(/-S(\d{1,2})-EP-(\d{1,3})(?:-(\d{1,3}))?/i);
+    return match ? {season:Number(match[1]),first:Number(match[2]),last:Number(match[3]||match[2])} : null;
+  }
+  function filenameFromRecord(record) {
+    let value=String(record.source_file||record.filename||record.file||"").trim();
+    if (!value && record.url) {
+      try { value=decodeURIComponent(new URL(record.url,RESOLVER_BASE).pathname.split("/").pop()||""); } catch {}
+    }
+    return value || "Episódio";
+  }
+  function episodeTitle(record) {
+    return filenameFromRecord(record).replace(/\.[^.]+$/,"").replace(/^S\d{1,2}E\d{1,3}(?:[-–]E?\d{1,3})?\s*[-_. ]*/i,"").replace(/[_]+/g," ").trim() || "Episódio";
+  }
+  function normalizeEpisode(record,workId,index) {
+    const parsed=parseEpisodeMarker(record.id)||parseEpisodeMarker(record.marker)||null;
+    const season=Number(record.season||record.season_number||(parsed&&parsed.season)||1);
+    let first=parsed&&parsed.first, last=parsed&&parsed.last;
+    const nums=Array.isArray(record.episodes)?record.episodes.map(Number).filter(Number.isFinite):[];
+    if (first===undefined) first=nums.length?Math.min(...nums):Number(record.episode||record.number||index+1);
+    if (last===undefined) last=nums.length?Math.max(...nums):first;
+    const url=String(record.url||record.fantasy_url||record.link||"").trim();
+    const source=filenameFromRecord(record);
+    const format=(source.match(/\.([a-z0-9]+)$/i)||url.match(/\.([a-z0-9]+)(?:[?#]|$)/i)||[])[1]||"mkv";
+    return {
+      id:String(record.id||record.marker||workId+"-S"+String(season).padStart(2,"0")+"-EP-"+String(first).padStart(3,"0")),
+      number:first,number_end:last,title:episodeTitle(record),url,format:format.toLowerCase(),
+      duration:String(record.duration||""),thumbnail:Number(record.thumbnail)||first,
+      source_file:source
+    };
+  }
+  function buildSeasons(records,workId) {
+    const groups=new Map();
+    records.forEach((record,index)=>{
+      const episode=normalizeEpisode(record,workId,index);
+      const seasonMatch=parseEpisodeMarker(episode.id);
+      const seasonNumber=Number(record.season||record.season_number||(seasonMatch&&seasonMatch.season)||1);
+      if(!groups.has(seasonNumber))groups.set(seasonNumber,[]);
+      groups.get(seasonNumber).push(episode);
+    });
+    return [...groups.entries()].sort((a,b)=>a[0]-b[0]).map(([number,episodes])=>({
+      id:workId+"-S"+String(number).padStart(2,"0"),
+      number,
+      episodes:episodes.sort((a,b)=>a.number-b.number)
+    }));
+  }
+  function mergeLines(oldText,newText) {
+    const lines=[...String(oldText||"").split(/\r?\n/),...String(newText||"").split(/\r?\n/)];
+    const seen=new Set(),out=[];
+    for(const line of lines){const value=line.trimEnd();if(!value.trim()||seen.has(value))continue;seen.add(value);out.push(value);}
+    return out.join("\n")+(out.length?"\n":"");
+  }
   function saveDraft() {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(seriesItems));
-    localStorage.setItem(DRAFT_MAP_KEY, JSON.stringify(seriesLinks));
+    const data={category:activeCategory&&activeCategory.code,works,remoteMap,imported,importedRecords};
+    try{localStorage.setItem(DRAFT_KEY,JSON.stringify(data));}catch{}
     render();
   }
-
-  function makeEpisodeFantasyUrl(series, season, episodeNumber, format) {
-    const extension=String(format||"mkv").toLowerCase().replace(/^\./,"") || "mkv";
-    return RESOLVER_BASE + "/SERIES/" + encodeURIComponent(series.id) +
-      "/T" + String(season.number).padStart(2,"0") +
-      "/E" + String(episodeNumber).padStart(3,"0") + "." + extension;
-  }
-
-  function removeEpisodeMapping(episode) {
-    if (episode && episode.url && Object.prototype.hasOwnProperty.call(seriesLinks,episode.url)) {
-      delete seriesLinks[episode.url];
-    }
-  }
-
-  function buildSeriesRedirects() {
-    return Object.entries(seriesLinks).filter(([fantasy,real])=>fantasy&&real).map(([fantasy,real])=>{
-      const path=new URL(fantasy).pathname;
-      return path+" "+real+" 302!";
-    }).sort((a,b)=>a.localeCompare(b,"pt-BR")).join("\n") + (Object.keys(seriesLinks).length?"\n":"");
-  }
-
-  function buildSeriesFantasyList() {
-    return Object.keys(seriesLinks).filter(Boolean).sort((a,b)=>a.localeCompare(b,"pt-BR")).join("\n") + (Object.keys(seriesLinks).length?"\n":"");
-  }
-
-  function nextSeriesId() {
-    const allKnown = [...publishedCatalog.series, ...seriesItems];
-    const highestInCatalog = allKnown.reduce((max, item) => {
-      const match = String(item.id || "").match(/^SRS-(\d{9})$/);
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    const remembered = Number(localStorage.getItem(SEQUENCE_KEY)) || 0;
-    const next = Math.max(highestInCatalog, remembered) + 1;
-    localStorage.setItem(SEQUENCE_KEY, String(next));
-    return "SRS-" + String(next).padStart(9, "0");
-  }
-
-  function nextSeasonNumber(item) {
-    return item.seasons.reduce((max, season) => Math.max(max, Number(season.number) || 0), 0) + 1;
-  }
-
-  function nextEpisodeNumber(season) {
-    return season.episodes.reduce((max, episode) => Math.max(max, Number(episode.number) || 0), 0) + 1;
-  }
-
-  function normalizeSeries(item) {
-    return {
-      id:String(item.id || ""),
-      title:String(item.title || ""),
-      year:String(item.year || ""),
-      poster:String(item.poster || ""),
-      fanart:String(item.fanart || ""),
-      genres:String(item.genres || ""),
-      description:String(item.description || ""),
-      collection:String(item.collection || ""),
-      seasons:Array.isArray(item.seasons) ? item.seasons.map(season => ({
-        id:String(season.id || ""),
-        number:Number(season.number) || 1,
-        episodes:Array.isArray(season.episodes) ? season.episodes.map(episode => ({
-          id:String(episode.id || ""),
-          number:Number(episode.number) || 1,
-          title:String(episode.title || ""),
-          url:String(episode.url || ""),
-          format:String(episode.format || (String(episode.url||"").match(/\.([a-z0-9]+)(?:[?#]|$)/i)||[])[1] || "mkv").toLowerCase(),
-          duration:String(episode.duration || "")
-        })) : []
-      })).sort((a,b) => a.number - b.number) : []
-    };
-  }
-
-  async function loadCollectionOptions(){
-    const select=$("seriesCollection");
-    try{const response=await fetch("./catalog_collections.json?v="+Date.now(),{cache:"no-store"});if(!response.ok)throw Error("Coleções indisponíveis");const data=await response.json();const names=(Array.isArray(data.collections)?data.collections:[]).map(item=>String(item.name||"").trim()).filter(Boolean);const current=select.value;select.innerHTML='<option value="">Sem coleção</option>'+[...new Set(names)].sort((x,y)=>x.localeCompare(y,"pt-BR")).map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");if(current)select.value=current;}catch(error){console.warn("Falha ao carregar coleções.",error);}
-  }
-  async function loadCatalog() {
-    setStatus("Carregando catálogo publicado...");
-    await loadCollectionOptions();
+  function loadDraft() {
     try {
-      const response = await fetch("https://raw.githubusercontent.com/" + REPO + "/main/" + CATALOG_PATH + "?v=" + Date.now(), {cache:"no-store"});
-      if (!response.ok) throw new Error("Não foi possível ler " + CATALOG_PATH + " (" + response.status + ").");
-      const data = await response.json();
-      publishedCatalog = {
-        version:Number(data.version) || 2,
-        category:"SERIES",
-        updated_at:String(data.updated_at || ""),
-        videos:Array.isArray(data.videos) ? data.videos : [],
-        series:Array.isArray(data.series) ? data.series.map(normalizeSeries) : []
-      };
-      const mapResponse = await fetch("https://raw.githubusercontent.com/" + REPO + "/main/" + MAP_PATH + "?v=" + Date.now(),{cache:"no-store"});
-      if (!mapResponse.ok) throw new Error("Não foi possível ler " + MAP_PATH + " (" + mapResponse.status + ").");
-      const remoteMap = await mapResponse.json();
-      if (!remoteMap || Array.isArray(remoteMap) || typeof remoteMap !== "object") throw new Error("Formato inválido em " + MAP_PATH + ".");
-      const saved = localStorage.getItem(DRAFT_KEY);
-      const savedMap = localStorage.getItem(DRAFT_MAP_KEY);
-      seriesLinks = savedMap ? JSON.parse(savedMap) : remoteMap;
-      if (!seriesLinks || Array.isArray(seriesLinks) || typeof seriesLinks !== "object") seriesLinks = remoteMap;
-      seriesItems = saved ? JSON.parse(saved).map(normalizeSeries) : publishedCatalog.series.map(normalizeSeries);
-      catalogLoaded = true;
+      const data=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+      if(!data||!data.category)return false;
+      activeCategory=CATEGORY[data.category]||null;
+      works=Array.isArray(data.works)?data.works:[];
+      remoteMap=cleanObject(data.remoteMap);
+      imported=data.imported||null;
+      importedRecords=Array.isArray(data.importedRecords)?data.importedRecords:[];
+      return Boolean(activeCategory);
+    } catch { return false; }
+  }
+  async function fetchJson(url) {
+    const response=await fetch(url+"?v="+Date.now(),{cache:"no-store"});
+    if(!response.ok)throw new Error("Não foi possível carregar "+url.split("/").pop()+" ("+response.status+").");
+    return response.json();
+  }
+  async function loadCategory(category) {
+    activeCategory=category;
+    catalogReady=false;
+    $("categoryDetected").textContent="Categoria identificada: "+category.label+" ("+category.code+"). Carregando catálogo e mapa publicados...";
+    $("seriesFormId").textContent=category.code;
+    try {
+      const data=await fetchJson(RAW_BASE+category.catalog);
+      remoteCatalog={...data,videos:Array.isArray(data.videos)?data.videos:[],series:Array.isArray(data.series)?data.series:[]};
+      remoteMap=cleanObject(await fetchJson(RAW_BASE+category.map));
+      works=remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
+      catalogReady=true;
+      const saved=loadDraft();
+      if(saved && activeCategory.code===category.code) {
+        // O rascunho local é reaproveitado somente para a mesma categoria.
+      } else {
+        works=remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
+      }
       render();
-      setStatus(saved ? "Rascunho local carregado. As alterações ainda não foram publicadas." : "Catálogo publicado carregado. Nenhuma alteração foi enviada ao GitHub.");
-    } catch (error) {
-      setStatus(error.message || String(error), true);
-      $("seriesList").innerHTML = '<p class="series-empty">Não foi possível carregar o catálogo publicado. Verifique a conexão antes de cadastrar.</p>';
+      status("Acervo "+category.label+" carregado. Os dados ainda não foram publicados.");
+    } catch(error) {
+      status(error.message||String(error),true);
+      $("categoryDetected").textContent="Categoria "+category.label+" identificada, mas não foi possível carregar os arquivos publicados.";
     }
   }
-
+  async function loadCollectionOptions() {
+    try {
+      const data=await fetchJson("./catalog_collections.json");
+      const names=(Array.isArray(data.collections)?data.collections:[]).map(item=>String(item.name||"").trim()).filter(Boolean);
+      $("seriesCollection").innerHTML='<option value="">Sem coleção</option>'+[...new Set(names)].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(name=>'<option value="'+escapeHtml(name)+'">'+escapeHtml(name)+'</option>').join("");
+    } catch {}
+  }
+  function findImportedRecords() {
+    if(!imported||!activeCategory)return [];
+    const marker=$("seriesId").value.trim().toUpperCase();
+    const records=getArray(imported.catalog);
+    return records.filter(record=>String(record.work_id||record.workId||record.id||"").toUpperCase()===marker ||
+      String(record.id||"").toUpperCase().startsWith(marker+"-"));
+  }
+  function showImportSummary() {
+    if(!activeCategory){$("upImportSummary").textContent="Digite um marcador válido antes de importar os arquivos.";return;}
+    const required=[activeCategory.catalog,activeCategory.map,activeCategory.list,activeCategory.redirects];
+    const found=imported?Object.keys(imported.files||{}):[];
+    const missing=required.filter(name=>!found.includes(name));
+    importedRecords=findImportedRecords();
+    $("upImportSummary").textContent=missing.length
+      ?"Arquivos recebidos: "+found.join(", ")+". Faltam: "+missing.join(", ")
+      :"Quatro arquivos reconhecidos para "+activeCategory.label+". "+importedRecords.length+" registro(s) técnico(s) associados ao marcador.";
+    $("upImportSummary").classList.toggle("error",missing.length>0);
+    $("upEpisodePreview").innerHTML=importedRecords.length
+      ? importedRecords.map(record=>'<div class="series-import-row"><strong>'+escapeHtml(record.id||"Sem marcador")+'</strong><span>'+escapeHtml(filenameFromRecord(record))+'</span><small>'+escapeHtml("Temporada "+String(record.season||((parseEpisodeMarker(record.id)||{}).season)||1))+'</small></div>').join("")
+      : '<p class="small-note">Nenhum registro técnico foi associado. Confira se o marcador digitado corresponde ao campo work_id do catálogo importado.</p>';
+    $("publishSeries").disabled=!(catalogReady&&missing.length===0&&importedRecords.length>0);
+  }
+  async function handleFiles(files) {
+    if(!activeCategory){status("Informe primeiro um marcador válido: SRS-, DSH-, ANM- ou NVL-.",true);$("upImportFiles").value="";return;}
+    const parsed={files:{},catalog:null,map:null,list:"",redirects:""};
+    try {
+      for(const file of files) {
+        const name=file.name.toLowerCase();
+        if(name===activeCategory.catalog.toLowerCase())parsed.catalog=JSON.parse(await file.text());
+        else if(name===activeCategory.map.toLowerCase())parsed.map=JSON.parse(await file.text());
+        else if(name===activeCategory.list.toLowerCase())parsed.list=await file.text();
+        else if(name===activeCategory.redirects.toLowerCase())parsed.redirects=await file.text();
+        else throw new Error("Arquivo não corresponde à categoria "+activeCategory.code+": "+file.name);
+        parsed.files[file.name]=true;
+      }
+      const required=[activeCategory.catalog,activeCategory.map,activeCategory.list,activeCategory.redirects];
+      const missing=required.filter(name=>!Object.keys(parsed.files).some(file=>file.toLowerCase()===name.toLowerCase()));
+      if(missing.length)throw new Error("Faltam arquivos do UP: "+missing.join(", "));
+      if(!parsed.catalog||!Array.isArray(getArray(parsed.catalog)))throw new Error("O catálogo importado não contém uma lista de registros reconhecível.");
+      if(!parsed.map||Array.isArray(parsed.map)||typeof parsed.map!=="object")throw new Error("O mapa de links não possui formato JSON válido.");
+      imported=parsed;
+      importedRecords=findImportedRecords();
+      showImportSummary();
+      saveDraft();
+      if(!importedRecords.length)throw new Error("Os quatro arquivos foram lidos, mas nenhum registro corresponde ao marcador "+$("seriesId").value+".");
+      status("Quatro produtos do UP importados. Confira os episódios e preencha os metadados da obra.");
+    } catch(error) {
+      imported=null;importedRecords=[];showImportSummary();status(error.message||String(error),true);
+    }
+  }
+  function render() {
+    const query=$("seriesSearch").value.trim().toLocaleLowerCase("pt-BR");
+    const filtered=works.filter(item=>!query||[item.id,item.title,item.year,item.genres].join(" ").toLocaleLowerCase("pt-BR").includes(query));
+    const seasons=works.reduce((sum,item)=>sum+(item.seasons||[]).length,0);
+    const episodes=works.reduce((sum,item)=>sum+(item.seasons||[]).reduce((n,s)=>n+(s.episodes||[]).length,0),0);
+    $("seriesTotal").textContent=works.length.toLocaleString("pt-BR");
+    $("seasonTotal").textContent=seasons.toLocaleString("pt-BR");
+    $("episodeTotal").textContent=episodes.toLocaleString("pt-BR");
+    $("seriesList").innerHTML=filtered.length?filtered.map(item=>{
+      const count=(item.seasons||[]).reduce((n,s)=>n+(s.episodes||[]).length,0);
+      const poster=item.poster?'<img src="'+escapeHtml(item.poster)+'" alt="" loading="lazy" onerror="this.remove()">':"";
+      return '<article class="series-card"><div class="series-card-top"><div class="series-card-title">'+poster+'<div><h3>'+escapeHtml(item.title||"Sem título")+(item.year?" ("+escapeHtml(item.year)+")":"")+'</h3><p>'+escapeHtml(item.id+" · "+(item.genres||"Sem gênero")+" · "+count+" arquivo(s)")+'</p></div></div><div class="series-card-actions"><button class="button button-outline" type="button" data-edit-work="'+escapeHtml(item.id)+'">Editar dados</button></div></div><div class="series-seasons">'+(item.seasons||[]).map(season=>'<section class="series-season"><div class="series-season-heading"><h4>Temporada T'+String(season.number).padStart(2,"0")+' · '+(season.episodes||[]).length+' arquivo(s)</h4></div><div class="series-episode-list">'+(season.episodes||[]).map(ep=>'<div class="series-import-row"><strong>'+escapeHtml("EP-"+String(ep.number).padStart(3,"0")+(ep.number_end&&ep.number_end!==ep.number?"–"+String(ep.number_end).padStart(3,"0"):""))+'</strong><span>'+escapeHtml(ep.title||"Episódio")+'</span><small>'+escapeHtml(ep.format||"")+'</small></div>').join("")+'</div></section>').join("")+'</div></article>';
+    }).join(""):'<p class="series-empty">'+(activeCategory?"Nenhuma obra cadastrada nesta categoria.":"Identifique uma categoria pelo marcador.")+'</p>';
+    $("publishSeries").disabled=!(catalogReady&&activeCategory&&imported&&importedRecords.length>0);
+  }
   function resetForm() {
     $("seriesForm").reset();
-    $("seriesId").value = "";
-    $("seriesFormHeading").textContent = "Nova série";
-    $("seriesFormId").textContent = "Novo ID automático";
-    $("saveSeries").textContent = "Salvar série no rascunho";
+    $("seriesFeatured").checked=false;
+    $("seriesFormHeading").textContent="Cadastro da obra";
+    $("seriesId").readOnly=false;
   }
-
-  function editSeries(id) {
-    const item = seriesItems.find(series => series.id === id);
-    if (!item) return;
-    $("seriesId").value = item.id;
-    $("seriesTitle").value = item.title;
-    $("seriesYear").value = item.year;
-    $("seriesGenres").value = item.genres;
-    $("seriesPoster").value = item.poster;
-    $("seriesFanart").value = item.fanart;
-    $("seriesDescription").value = item.description;
-    $("seriesCollection").value = item.collection || "";
-    $("seriesFormHeading").textContent = "Editar série";
-    $("seriesFormId").textContent = item.id;
-    $("saveSeries").textContent = "Atualizar série no rascunho";
+  function editWork(id) {
+    const item=works.find(work=>work.id===id);
+    if(!item)return;
+    $("seriesId").value=item.id;
+    $("seriesId").readOnly=true;
+    $("seriesTitle").value=item.title||"";
+    $("seriesYear").value=item.year||"";
+    $("seriesGenres").value=item.genres||"";
+    $("seriesPoster").value=item.poster||"";
+    $("seriesFanart").value=item.fanart||"";
+    $("seriesDescription").value=item.description||"";
+    $("seriesCollection").value=item.collection||"";
+    $("seriesFeatured").checked=item.featured===true;
+    $("seriesFormHeading").textContent="Editar obra";
+    $("seriesFormId").textContent=item.id;
     $("seriesForm").scrollIntoView({behavior:"smooth",block:"start"});
   }
-
-  function render() {
-    const query = $("seriesSearch").value.trim().toLocaleLowerCase("pt-BR");
-    const filtered = seriesItems.filter(item => !query || [item.id,item.title,item.year,item.genres].join(" ").toLocaleLowerCase("pt-BR").includes(query));
-    const seasons = seriesItems.reduce((sum,item) => sum + item.seasons.length,0);
-    const episodes = seriesItems.reduce((sum,item) => sum + item.seasons.reduce((n,season) => n + season.episodes.length,0),0);
-    $("seriesTotal").textContent = seriesItems.length.toLocaleString("pt-BR");
-    $("seasonTotal").textContent = seasons.toLocaleString("pt-BR");
-    $("episodeTotal").textContent = episodes.toLocaleString("pt-BR");
-
-    const bulkSeries = $("bulkSeriesSelect");
-    const bulkSeason = $("bulkSeasonSelect");
-    const oldSeries = bulkSeries.value;
-    const oldSeason = bulkSeason.value;
-    bulkSeries.innerHTML = '<option value="">Selecione a série</option>' + seriesItems.map(item => '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(item.title) + '</option>').join("");
-    if (seriesItems.some(item => item.id === oldSeries)) bulkSeries.value = oldSeries;
-    const chosenBulkSeries = seriesItems.find(item => item.id === bulkSeries.value);
-    bulkSeason.innerHTML = '<option value="">Selecione a temporada</option>' + (chosenBulkSeries ? chosenBulkSeries.seasons : []).map(season => '<option value="' + escapeHtml(season.id) + '">Temporada T' + String(season.number).padStart(2,"0") + '</option>').join("");
-    if (chosenBulkSeries && chosenBulkSeries.seasons.some(season => season.id === oldSeason)) bulkSeason.value = oldSeason;
-    $("seriesList").innerHTML = filtered.length ? filtered.map(item => {
-      const poster = item.poster ? '<img src="' + escapeHtml(item.poster) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "";
-      const seasonMarkup = item.seasons.length ? item.seasons.map(season => {
-        const episodesMarkup = season.episodes.length ? season.episodes.map(episode =>
-          '<div class="series-episode" data-episode-row="' + escapeHtml(episode.id) + '">' +
-            '<input data-episode-number value="' + escapeHtml(episode.number) + '" type="number" min="1" aria-label="Número do episódio">' +
-            '<input data-episode-title value="' + escapeHtml(episode.title) + '" maxlength="140" aria-label="Título do episódio">' +
-            '<input data-episode-url value="' + escapeHtml(episode.url) + '" type="url" readonly aria-label="Link fantasia do episódio">' +
-            '<input data-episode-drive-url value="' + escapeHtml(seriesLinks[episode.url] || "") + '" type="url" placeholder="Link real do Google Drive" aria-label="Link real do Google Drive">' +
-            '<select data-episode-format aria-label="Formato do vídeo"><option value="mkv" '+((episode.format||"mkv")==="mkv"?"selected":"")+'>MKV</option><option value="mp4" '+(episode.format==="mp4"?"selected":"")+'>MP4</option></select>' +
-            '<input data-episode-duration value="' + escapeHtml(episode.duration) + '" maxlength="20" aria-label="Duração">' +
-            '<button class="button button-outline" type="button" data-save-episode="' + escapeHtml(episode.id) + '">Salvar</button>' +
-            '<button class="button button-outline button-delete" type="button" data-delete-episode="' + escapeHtml(episode.id) + '">Excluir</button>' +
-          '</div>'
-        ).join("") : '<p class="small-note">Ainda não há episódios nesta temporada.</p>';
-        return '<section class="series-season" data-season="' + escapeHtml(season.id) + '">' +
-          '<div class="series-season-heading"><h4>Temporada T' + String(season.number).padStart(2,"0") + ' · ' + season.episodes.length + ' episódio(s)</h4>' +
-          '<button class="button button-outline button-delete" type="button" data-delete-season="' + escapeHtml(season.id) + '">Excluir temporada</button></div>' +
-          '<div class="series-episode-list">' + episodesMarkup + '</div>' +
-          '<form class="series-add-episode" data-add-episode="' + escapeHtml(season.id) + '">' +
-            '<input name="number" type="number" min="1" placeholder="Nº" required>' +
-            '<input name="title" maxlength="140" placeholder="Título do episódio" required>' +
-            '<input name="driveUrl" type="url" placeholder="Link real do Google Drive" required>' +
-            '<select name="format" aria-label="Formato do vídeo"><option value="mkv" selected>MKV</option><option value="mp4">MP4</option></select>' +
-            '<input name="duration" maxlength="20" placeholder="Duração">' +
-            '<button class="button button-primary" type="submit">Adicionar episódio</button>' +
-          '</form>' +
-          '</section>';
-      }).join("") : '<p class="series-empty">Esta série ainda não tem temporadas.</p>';
-      return '<article class="series-card" data-series-card="' + escapeHtml(item.id) + '">' +
-        '<div class="series-card-top"><div class="series-card-title">' + poster + '<div><h3>' + escapeHtml(item.title) + (item.year ? ' (' + escapeHtml(item.year) + ')' : '') + '</h3><p>' + escapeHtml(item.id + (item.genres ? ' · ' + item.genres : '')) + '</p></div></div>' +
-        '<div class="series-card-actions"><button class="button button-outline" type="button" data-edit-series="' + escapeHtml(item.id) + '">Editar dados</button>' +
-        '<button class="button button-outline button-delete" type="button" data-delete-series="' + escapeHtml(item.id) + '">Excluir série</button></div></div>' +
-        '<div class="series-seasons">' + seasonMarkup + '</div>' +
-        '<button class="button button-outline series-add-season" type="button" data-add-season="' + escapeHtml(item.id) + '">＋ Adicionar temporada</button>' +
-      '</article>';
-    }).join("") : '<p class="series-empty">' + (seriesItems.length ? "Nenhuma série corresponde à pesquisa." : "Nenhuma série cadastrada. Use o formulário acima para começar.") + '</p>';
-  }
-
-  $("seriesForm").addEventListener("submit", event => {
+  function saveWork(event) {
     event.preventDefault();
-    if (!catalogLoaded) return setStatus("O catálogo ainda não foi carregado. Nenhum dado foi salvo.", true);
-    const existingId = $("seriesId").value.trim();
-    const item = normalizeSeries({
-      id:existingId || nextSeriesId(),
-      title:$("seriesTitle").value.trim(),
-      year:$("seriesYear").value.trim(),
-      genres:$("seriesGenres").value.trim(),
-      poster:$("seriesPoster").value.trim(),
-      fanart:$("seriesFanart").value.trim(),
-      description:$("seriesDescription").value.trim(),
-      collection:$("seriesCollection").value.trim(),
-      seasons:existingId ? (seriesItems.find(series => series.id === existingId)?.seasons || []) : []
-    });
-    if (!item.title) return;
-    const index = seriesItems.findIndex(series => series.id === item.id);
-    if (index >= 0) seriesItems[index] = item;
-    else seriesItems.push(item);
-    seriesItems.sort((a,b) => a.title.localeCompare(b.title,"pt-BR"));
-    saveDraft();
-    resetForm();
-    setStatus("Série " + item.id + " salva no rascunho local. Ainda não foi publicada.");
-  });
-
-  $("newSeries").addEventListener("click", resetForm);
-  $("seriesSearch").addEventListener("input", render);
-  $("bulkSeriesSelect").addEventListener("change", () => { $("bulkSeasonSelect").value = ""; render(); });
-  $("bulkImportFile").addEventListener("change", async event => {
-    const file = event.target.files && event.target.files[0];
-    if (!file) return;
-    try { $("bulkEpisodeLinks").value = await file.text(); setStatus("Arquivo " + file.name + " carregado. Confira série e temporada e clique em Importar episódios."); }
-    catch (_) { setStatus("Não foi possível ler o arquivo selecionado.", true); }
-  });
-  $("bulkEpisodeForm").addEventListener("submit", event => {
-    event.preventDefault();
-    const item = seriesItems.find(entry => entry.id === $("bulkSeriesSelect").value);
-    const season = item && item.seasons.find(entry => entry.id === $("bulkSeasonSelect").value);
-    if (!item) return setStatus("Selecione a série.", true);
-    if (!season) return setStatus("Selecione a temporada.", true);
-    const result = addBulkEpisodes(item, season, $("bulkEpisodeLinks").value, $("bulkEpisodeFormat").value);
-    if (result.added) { $("bulkEpisodeLinks").value = ""; $("bulkImportFile").value = ""; }
-  });
-  function addBulkEpisodes(item, season, sourceText, selectedFormat) {
-    const lines = String(sourceText || "").split(/\\r?\\n/);
-    const format = String(selectedFormat || "mkv").toLowerCase();
-    const known = new Set(Object.values(seriesLinks).map(value => String(value).trim()));
-    let number = nextEpisodeNumber(season), added = 0;
-    const errors = [];
-    for (let i=0;i<lines.length;i++) {
-      const line=lines[i].trim();
-      if (!line || line.startsWith("#")) continue;
-      const split=line.indexOf("|");
-      const title=split>=0 ? line.slice(0,split).trim() : "";
-      const driveUrl=split>=0 ? line.slice(split+1).trim() : line;
-      try { const u=new URL(driveUrl); if (!/^https?:$/.test(u.protocol)) throw Error(); }
-      catch (_) { errors.push(i+1); continue; }
-      if (known.has(driveUrl)) { errors.push(i+1+" (repetido)"); continue; }
-      const episode={id:season.id+"-E"+String(number).padStart(3,"0"),number,title:title||("Episódio "+String(number).padStart(3,"0")),url:makeEpisodeFantasyUrl(item,season,number,format),format,duration:""};
-      seriesLinks[episode.url]=driveUrl; known.add(driveUrl); season.episodes.push(episode); number++; added++;
-    }
-    if (!added) { setStatus("Nenhum episódio importado. Confira o arquivo: um link por linha.",true); return {added:0}; }
-    season.episodes.sort((x,y)=>x.number-y.number); saveDraft();
-    setStatus(added+" episódio(s) importado(s) para "+item.title+", T"+String(season.number).padStart(2,"0")+"."+(errors.length?" Linhas ignoradas: "+errors.join(", ")+".":""));
-    return {added};
-  }
-
-  $("seriesList").addEventListener("click", event => {
-    const target = event.target.closest("button");
-    if (!target) return;
-    if (target.dataset.editSeries) return editSeries(target.dataset.editSeries);
-
-    if (target.dataset.deleteSeries) {
-      const id = target.dataset.deleteSeries;
-      const item = seriesItems.find(series => series.id === id);
-      if (!item) return;
-      if (!window.confirm("Excluir a série " + item.title + " e todas as suas temporadas e episódios do rascunho?")) return;
-      item.seasons.forEach(season => season.episodes.forEach(removeEpisodeMapping));
-      seriesItems = seriesItems.filter(series => series.id !== id);
-      saveDraft();
-      setStatus("Série removida do rascunho local. A publicação ainda não foi alterada.");
-      return;
-    }
-
-    if (target.dataset.addSeason) {
-      const item = seriesItems.find(series => series.id === target.dataset.addSeason);
-      if (!item) return;
-      const number = nextSeasonNumber(item);
-      item.seasons.push({id:item.id + "-T" + String(number).padStart(2,"0"),number,episodes:[]});
-      saveDraft();
-      setStatus("Temporada T" + String(number).padStart(2,"0") + " adicionada ao rascunho.");
-      return;
-    }
-
-    if (target.dataset.deleteSeason) {
-      const seasonId = target.dataset.deleteSeason;
-      const item = seriesItems.find(series => series.seasons.some(season => season.id === seasonId));
-      if (!item) return;
-      const season = item.seasons.find(entry => entry.id === seasonId);
-      if (!window.confirm("Excluir a temporada T" + String(season.number).padStart(2,"0") + " e seus episódios do rascunho?")) return;
-      item.seasons = item.seasons.filter(entry => {
-        if (entry.id !== seasonId) return true;
-        entry.episodes.forEach(removeEpisodeMapping);
-        return false;
-      });
-      saveDraft();
-      setStatus("Temporada removida do rascunho local.");
-      return;
-    }
-
-    if (target.dataset.saveEpisode) {
-      const row = target.closest("[data-episode-row]");
-      const item = seriesItems.find(series => series.seasons.some(season => season.episodes.some(ep => ep.id === target.dataset.saveEpisode)));
-      if (!item || !row) return;
-      const season = item.seasons.find(entry => entry.episodes.some(ep => ep.id === target.dataset.saveEpisode));
-      const episode = season.episodes.find(ep => ep.id === target.dataset.saveEpisode);
-      const newNumber = Math.max(1,Number(row.querySelector("[data-episode-number]").value) || 1);
-      if (season.episodes.some(ep => ep.id !== episode.id && Number(ep.number) === newNumber)) return setStatus("Este número de episódio já existe nesta temporada.",true);
-      episode.title = row.querySelector("[data-episode-title]").value.trim();
-      const oldFantasyUrl = episode.url;
-      const previousDriveUrl = seriesLinks[oldFantasyUrl] || "";
-      const driveUrl = row.querySelector("[data-episode-drive-url]").value.trim() || previousDriveUrl;
-      episode.number = newNumber;
-      episode.format = row.querySelector("[data-episode-format]").value;
-      if (previousDriveUrl || driveUrl) episode.url = makeEpisodeFantasyUrl(item,season,newNumber,episode.format);
-      episode.duration = row.querySelector("[data-episode-duration]").value.trim();
-      if (!episode.title || !episode.url) return setStatus("Informe título e link fantasia do episódio.",true);
-      if (driveUrl) seriesLinks[episode.url] = driveUrl;
-      else delete seriesLinks[episode.url];
-      if (oldFantasyUrl !== episode.url) delete seriesLinks[oldFantasyUrl];
-      season.episodes.sort((a,b) => a.number - b.number);
-      saveDraft();
-      setStatus("Episódio atualizado no rascunho local.");
-      return;
-    }
-
-    if (target.dataset.deleteEpisode) {
-      const episodeId = target.dataset.deleteEpisode;
-      const item = seriesItems.find(series => series.seasons.some(season => season.episodes.some(ep => ep.id === episodeId)));
-      if (!item) return;
-      item.seasons.forEach(season => {
-        season.episodes = season.episodes.filter(ep => {
-          if (ep.id !== episodeId) return true;
-          removeEpisodeMapping(ep);
-          return false;
-        });
-      });
-      saveDraft();
-      setStatus("Episódio removido do rascunho local.");
-    }
-  });
-
-  $("seriesList").addEventListener("submit", event => {
-    const form = event.target.closest("[data-add-episode]");
-    if (!form) return;
-    event.preventDefault();
-    const seasonId = form.dataset.addEpisode;
-    const item = seriesItems.find(series => series.seasons.some(season => season.id === seasonId));
-    if (!item) return;
-    const season = item.seasons.find(entry => entry.id === seasonId);
-    const data = new FormData(form);
-    const number = Number(data.get("number")) || nextEpisodeNumber(season);
-    const episode = {
-      id:season.id + "-E" + String(number).padStart(3,"0"),
-      number,
-      title:String(data.get("title") || "").trim(),
-      url:makeEpisodeFantasyUrl(item,season,number,String(data.get("format")||"mkv")),
-      format:String(data.get("format")||"mkv"),
-      duration:String(data.get("duration") || "").trim()
+    const marker=$("seriesId").value.trim().toUpperCase();
+    const category=categoryFromMarker(marker);
+    if(!category||!activeCategory||category.code!==activeCategory.code)return status("O marcador não corresponde à categoria carregada.",true);
+    if(!validMarker(marker,category))return status("Formato inválido do marcador "+category.code+".",true);
+    if(!catalogReady)return status("O catálogo da categoria ainda não foi carregado.",true);
+    const records=findImportedRecords();
+    const existing=works.find(item=>item.id===marker);
+    if(!records.length&&!existing)return status("Importe os quatro arquivos do UP e associe os registros ao marcador antes de salvar.",true);
+    const seasons=records.length?buildSeasons(records,marker):(existing.seasons||[]);
+    if(!seasons.length)return status("Não foram identificadas temporadas e episódios nos registros importados.",true);
+    const item={
+      id:marker,title:$("seriesTitle").value.trim(),year:$("seriesYear").value.trim(),
+      poster:$("seriesPoster").value.trim(),fanart:$("seriesFanart").value.trim(),
+      genres:$("seriesGenres").value.trim(),description:$("seriesDescription").value.trim(),
+      collection:$("seriesCollection").value.trim(),featured:$("seriesFeatured").checked,
+      seasons
     };
-    const driveUrl=String(data.get("driveUrl") || "").trim();
-    if (!episode.title || !driveUrl) return setStatus("Informe título e link real do Google Drive.",true);
-    if (season.episodes.some(entry => entry.number === number)) return setStatus("Este número de episódio já existe nesta temporada.",true);
-    seriesLinks[episode.url]=driveUrl;
-    season.episodes.push(episode);
-    season.episodes.sort((a,b) => a.number - b.number);
+    if(!item.title)return status("Informe o título da obra.",true);
+    const index=works.findIndex(work=>work.id===marker);
+    if(index>=0)works[index]=item;else works.push(item);
+    works.sort((a,b)=>a.title.localeCompare(b.title,"pt-BR"));
+    $("seriesId").readOnly=true;
+    $("seriesFormId").textContent=marker;
     saveDraft();
-    setStatus("Episódio " + String(number).padStart(2,"0") + " adicionado ao rascunho.");
-  });
-
-  async function publishSeries() {
-    const token = $("seriesGithubToken").value.trim();
-    if (!token) {
-      setPublishStatus("ERRO: informe o token do GitHub.");
-      $("seriesGithubToken").focus();
-      return;
+    status("Obra "+marker+" salva no rascunho da categoria "+category.label+".");
+  }
+  function buildVideoCard(item,category) {
+    const first=String(item.title||"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();
+    return {id:item.id,title:item.title,type:category.type,year:item.year||"",poster:item.poster||"",fanart:item.fanart||"",genre:item.genres||"",category:item.genres||"",description:item.description||"",collection:item.collection||"",featured:item.featured===true,letter:first||"#",is_series:true};
+  }
+  function buildCatalogPayload() {
+    const videos=Array.isArray(remoteCatalog.videos)?remoteCatalog.videos.slice():[];
+    for(const item of works) {
+      const card=buildVideoCard(item,activeCategory);
+      const index=videos.findIndex(video=>String(video.id)===item.id);
+      if(index>=0)videos[index]={...videos[index],...card};else videos.push(card);
     }
-    const button = $("publishSeries");
-    button.disabled = true;
-    button.textContent = "Publicando...";
+    return {...remoteCatalog,version:2,category:activeCategory.type,updated_at:new Date().toISOString(),videos,series:works};
+  }
+  async function publish() {
+    const token=$("seriesGithubToken").value.trim();
+    if(!token)return publishStatus("ERRO: informe o token do GitHub.");
+    if(!activeCategory||!catalogReady||!imported||!importedRecords.length)return publishStatus("ERRO: identifique a categoria e importe os quatro arquivos do UP.");
+    const button=$("publishSeries");button.disabled=true;button.textContent="Publicando...";
     try {
-      const apiBase = "https://api.github.com/repos/" + REPO + "/contents/";
-      const headers = {
-        "Accept":"application/vnd.github+json",
-        "Authorization":"Bearer " + token,
-        "X-GitHub-Api-Version":"2022-11-28"
-      };
-      async function readRepoFile(path) {
-        const response=await fetch(apiBase+encodeURIComponent(path).replace(/%2F/g,"/"),{headers,cache:"no-store"});
+      const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
+      const api="https://api.github.com/repos/"+REPO+"/contents/";
+      async function readFile(path) {
+        const response=await fetch(api+encodeURIComponent(path).replace(/%2F/g,"/"),{headers,cache:"no-store"});
         if(response.status===404)return null;
-        if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error("Leitura de "+path+" recusada ("+response.status+"): "+(detail.message||response.statusText));}
-        return response.json();
+        if(!response.ok){const detail=await response.json().catch(()=>({}));throw Error("Leitura de "+path+" ("+response.status+"): "+(detail.message||response.statusText));}
+        const file=await response.json();
+        const bytes=Uint8Array.from(atob(String(file.content||"").replace(/\s/g,"")),c=>c.charCodeAt(0));
+        return {sha:file.sha,text:new TextDecoder().decode(bytes)};
       }
-      function decodeRepoFile(file) {
-        const binary=atob(String(file.content||"").replace(/\s/g,""));
-        const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
-        return new TextDecoder().decode(bytes);
-      }
-      function encodeRepoText(value) {
-        const bytes=new TextEncoder().encode(value);
-        let binary="";
-        bytes.forEach(byte=>{binary+=String.fromCharCode(byte);});
+      function encodeText(value) {
+        const bytes=new TextEncoder().encode(value);let binary="";
+        bytes.forEach(byte=>binary+=String.fromCharCode(byte));
         return btoa(binary);
       }
-      async function writeRepoFile(path,value,message) {
-        const current=await readRepoFile(path);
-        const payload={message,content:encodeRepoText(value)};
-        if(current&&current.sha)payload.sha=current.sha;
-        const response=await fetch(apiBase+encodeURIComponent(path).replace(/%2F/g,"/"),{
-          method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(payload)
-        });
+      async function writeFile(path,value,message) {
+        const current=await readFile(path);
+        const body={message,content:encodeText(value)};
+        if(current&&current.sha)body.sha=current.sha;
+        const response=await fetch(api+encodeURIComponent(path).replace(/%2F/g,"/"),{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
         const result=await response.json().catch(()=>({}));
-        if(!response.ok)throw new Error("Publicação de "+path+" recusada ("+response.status+"): "+(result.message||response.statusText));
-        return result;
+        if(!response.ok)throw Error("Publicação de "+path+" ("+response.status+"): "+(result.message||response.statusText));
+        return value;
       }
-      setPublishStatus("Lendo o catálogo de séries e os mapas independentes...");
-      const currentFile = await readRepoFile(CATALOG_PATH);
-      if(!currentFile)throw new Error(CATALOG_PATH+" não encontrado no GitHub.");
-      const currentData = JSON.parse(decodeRepoFile(currentFile));
-      const payload = {
-        ...currentData,
-        version:2,
-        category:"SERIES",
-        updated_at:new Date().toISOString(),
-        videos:Array.isArray(currentData.videos) ? currentData.videos : [],
-        series:seriesItems.map(normalizeSeries)
-      };
-      setPublishStatus("Publicando primeiro o mapa independente das séries...");
-      await writeRepoFile(MAP_PATH,JSON.stringify(seriesLinks,null,2),"Atualiza mapa independente de links das séries");
-      setPublishStatus("Gerando arquivo separado de regras para o Netlify...");
-      await writeRepoFile(REDIRECTS_PATH,buildSeriesRedirects(),"Atualiza regras-fonte independentes de redirecionamento das séries");
-      setPublishStatus("Gerando lista_fantasia_series.txt...");
-      await writeRepoFile(LIST_PATH,buildSeriesFantasyList(),"Atualiza lista independente de links fantasia das séries");
-      setPublishStatus("Publicando o catálogo de séries por último...");
-      await writeRepoFile(CATALOG_PATH,JSON.stringify(payload,null,2),"Atualiza catálogo independente de séries do LUMITUBE");
-      setPublishStatus("Conferindo catálogo e mapa publicados...");
-      const verifiedFile=await readRepoFile(CATALOG_PATH);
-      const verifiedData=JSON.parse(decodeRepoFile(verifiedFile));
-      const verifiedMapFile=await readRepoFile(MAP_PATH);
-      const verifiedMap=JSON.parse(decodeRepoFile(verifiedMapFile));
-      const expectedIds = seriesItems.map(item => item.id).sort();
-      const actualIds = (verifiedData.series || []).map(item => String(item.id)).sort();
-      if (JSON.stringify(expectedIds) !== JSON.stringify(actualIds)) throw new Error("A conferência encontrou diferenças nos IDs publicados.");
-      if (JSON.stringify(Object.keys(seriesLinks).sort()) !== JSON.stringify(Object.keys(verifiedMap).sort())) throw new Error("A conferência encontrou diferenças no mapa de links das séries.");
+      publishStatus("Preparando catálogo "+activeCategory.catalog+"...");
+      const payload=buildCatalogPayload();
+      const currentMap=cleanObject(JSON.parse((await readFile(activeCategory.map))?.text||"{}"));
+      const finalMap={...currentMap,...cleanObject(imported.map),...remoteMap};
+      const currentList=(await readFile(activeCategory.list))?.text||"";
+      const currentRedirects=(await readFile(activeCategory.redirects))?.text||"";
+      const finalList=mergeLines(mergeLines(currentList,imported.list),Object.keys(finalMap).join("\n"));
+      const finalRedirects=mergeLines(mergeLines(currentRedirects,imported.redirects),"");
+      publishStatus("Publicando mapa independente...");
+      await writeFile(activeCategory.map,JSON.stringify(finalMap,null,2)+"\n","Atualiza mapa de links "+activeCategory.code+" do LUMITUBE");
+      publishStatus("Publicando lista fantasia...");
+      await writeFile(activeCategory.list,finalList,"Atualiza lista fantasia "+activeCategory.code+" do LUMITUBE");
+      publishStatus("Publicando regras-fonte independentes...");
+      await writeFile(activeCategory.redirects,finalRedirects,"Atualiza redirects independentes "+activeCategory.code+" do LUMITUBE");
+      publishStatus("Publicando catálogo da categoria...");
+      await writeFile(activeCategory.catalog,JSON.stringify(payload,null,2)+"\n","Atualiza catálogo "+activeCategory.code+" do LUMITUBE");
+      publishStatus("Conferindo os quatro arquivos publicados...");
+      const checks=await Promise.all([activeCategory.catalog,activeCategory.map,activeCategory.list,activeCategory.redirects].map(readFile));
+      if(checks.some(file=>!file))throw Error("Um ou mais arquivos não foram encontrados na conferência final.");
+      const verifiedCatalog=JSON.parse(checks[0].text);
+      const ids=(verifiedCatalog.series||[]).map(item=>String(item.id)).sort();
+      const expected=works.map(item=>String(item.id)).sort();
+      if(JSON.stringify(ids)!==JSON.stringify(expected))throw Error("A conferência do catálogo encontrou diferenças nos marcadores das obras.");
+      $("seriesGithubToken").value="";
       localStorage.removeItem(DRAFT_KEY);
-      localStorage.removeItem(DRAFT_MAP_KEY);
-      publishedCatalog = verifiedData;
-      seriesLinks = verifiedMap;
-      setPublishStatus("SUCESSO: "+actualIds.length+" série(s), "+Object.keys(verifiedMap).length+" link(s), mapa e regras-fonte independentes publicados. As regras ainda precisam ser incorporadas ao _redirects ativo do Netlify.");
-      setStatus("Catálogo de séries, mapa, lista fantasia e arquivo-fonte de redirecionamentos publicados separadamente.");
-    } catch (error) {
-      setPublishStatus("FALHA NA PUBLICAÇÃO: " + (error.message || String(error)));
+      remoteCatalog=verifiedCatalog;remoteMap=JSON.parse(checks[1].text);
+      publishStatus("SUCESSO: "+works.length+" obra(s) e "+Object.keys(remoteMap).length+" link(s) publicados e conferidos em "+activeCategory.code+".");
+      status("Publicação concluída. Os quatro arquivos independentes da categoria "+activeCategory.label+" foram atualizados. O _redirects ativo do Netlify não foi alterado.");
+    } catch(error) {
+      publishStatus("FALHA NA PUBLICAÇÃO: "+(error.message||String(error)));
+      status(error.message||String(error),true);
     } finally {
-      button.disabled = false;
-      button.textContent = "Publicar séries no GitHub";
+      button.disabled=false;button.textContent="Publicar categoria no GitHub";
+      render();
     }
   }
 
-  $("publishSeries").addEventListener("click",publishSeries);
-  loadCatalog();
+  $("seriesId").addEventListener("change",async()=>{
+    const marker=$("seriesId").value.trim().toUpperCase();
+    const category=categoryFromMarker(marker);
+    if(!category){activeCategory=null;catalogReady=false;$("categoryDetected").textContent="Marcador não reconhecido. Use SRS-, DSH-, ANM- ou NVL-.";return;}
+    $("seriesId").value=marker;
+    if(!activeCategory||activeCategory.code!==category.code)await loadCategory(category);
+    else {$("categoryDetected").textContent="Categoria identificada: "+category.label+" ("+category.code+").";showImportSummary();}
+    const existing=works.find(item=>item.id===marker);
+    if(existing)editWork(marker);
+    showImportSummary();
+  });
+  $("seriesId").addEventListener("input",()=>{
+    const category=categoryFromMarker($("seriesId").value);
+    $("categoryDetected").textContent=category?"Categoria identificada: "+category.label+" ("+category.code+"). Confirme o campo para carregar o catálogo.":"Digite um marcador SRS-, DSH-, ANM- ou NVL-.";
+  });
+  $("upImportFiles").addEventListener("change",event=>handleFiles(Array.from(event.target.files||[])));
+  $("seriesForm").addEventListener("submit",saveWork);
+  $("newSeries").addEventListener("click",resetForm);
+  $("seriesSearch").addEventListener("input",render);
+  $("seriesList").addEventListener("click",event=>{
+    const button=event.target.closest("[data-edit-work]");
+    if(button)editWork(button.dataset.editWork);
+  });
+  $("publishSeries").addEventListener("click",publish);
+  loadCollectionOptions();
+  if(loadDraft()&&activeCategory) {
+    $("seriesId").value=works.length?works[works.length-1].id:"";
+    loadCategory(activeCategory).then(()=>{
+      const draft=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+      if(draft&&draft.category===activeCategory.code) {
+        works=Array.isArray(draft.works)?draft.works:works;
+        remoteMap=cleanObject(draft.remoteMap);
+        imported=draft.imported||null;
+        importedRecords=Array.isArray(draft.importedRecords)?draft.importedRecords:[];
+        render();showImportSummary();
+      }
+    });
+  }
 })();
