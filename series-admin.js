@@ -44,7 +44,7 @@
   }
   function getArray(data) {
     if (Array.isArray(data)) return data;
-    for (const key of ["videos","records","items","episodes","links","catalog","works","entries","files"]) {
+    for (const key of ["videos","records","items","episodes","links","catalog","works","series","entries","files"]) {
       if (Array.isArray(data && data[key])) return data[key];
     }
     return [];
