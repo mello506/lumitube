@@ -131,7 +131,7 @@
     try {
       const data=await fetchJson(RAW_BASE+category.catalog);
       remoteCatalog={...data,videos:Array.isArray(data.videos)?data.videos:[],series:Array.isArray(data.series)?data.series:[]};
-      remoteMap=cleanObject(await fetchJson(RAW_BASE+category.map));
+      try { remoteMap=cleanObject(await fetchJson(RAW_BASE+category.map)); } catch { remoteMap={}; }
       works=remoteCatalog.series.map(item=>({...item,seasons:Array.isArray(item.seasons)?item.seasons:[]}));
       catalogReady=true;
       const saved=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
