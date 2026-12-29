@@ -203,6 +203,11 @@
             '<select name="format" aria-label="Formato do vídeo"><option value="mkv" selected>MKV</option><option value="mp4">MP4</option></select>' +
             '<input name="duration" maxlength="20" placeholder="Duração">' +
             '<button class="button button-primary" type="submit">Adicionar episódio</button>' +
+          '</form>' +
+          '<form class="series-bulk-episodes" data-bulk-add-episodes="' + escapeHtml(season.id) + '">' +
+            '<label>Adicionar vários episódios de uma vez <small>Cole um link do Google Drive por linha. Opcional: Título | link</small></label>' +
+            '<textarea name="links" rows="7" placeholder="https://drive.google.com/file/d/ID_DO_VIDEO_01/view&#10;https://drive.google.com/file/d/ID_DO_VIDEO_02/view" required></textarea>' +
+            '<div class="series-bulk-actions"><select name="format" aria-label="Formato dos episódios"><option value="mkv" selected>Todos em MKV</option><option value="mp4">Todos em MP4</option></select><button class="button button-primary" type="submit">Adicionar lista completa</button></div>' +
           '</form></section>';
       }).join("") : '<p class="series-empty">Esta série ainda não tem temporadas.</p>';
       return '<article class="series-card" data-series-card="' + escapeHtml(item.id) + '">' +
@@ -329,6 +334,61 @@
   });
 
   $("seriesList").addEventListener("submit", event => {
+    const bulkForm = event.target.closest("[data-bulk-add-episodes]");
+    if (bulkForm) {
+      event.preventDefault();
+      const seasonId = bulkForm.dataset.bulkAddEpisodes;
+      const item = seriesItems.find(series => series.seasons.some(season => season.id === seasonId));
+      if (!item) return;
+      const season = item.seasons.find(entry => entry.id === seasonId);
+      const rawLines = String(new FormData(bulkForm).get("links") || "").split(/\\r?\\n/);
+      const format = String(new FormData(bulkForm).get("format") || "mkv").toLowerCase();
+      const existingDriveUrls = new Set(Object.values(seriesLinks).map(value => String(value).trim()));
+      let number = nextEpisodeNumber(season);
+      let added = 0;
+      const errors = [];
+      for (let index = 0; index < rawLines.length; index++) {
+        const line = rawLines[index].trim();
+        if (!line) continue;
+        let title = "";
+        let driveUrl = line;
+        const separator = line.indexOf("|");
+        if (separator >= 0) {
+          title = line.slice(0, separator).trim();
+          driveUrl = line.slice(separator + 1).trim();
+        }
+        try {
+          const parsed = new URL(driveUrl);
+          if (!/^https?:$/.test(parsed.protocol)) throw new Error("URL inválida");
+        } catch (_) {
+          errors.push("linha " + (index + 1));
+          continue;
+        }
+        if (existingDriveUrls.has(driveUrl)) {
+          errors.push("linha " + (index + 1) + " (link repetido)");
+          continue;
+        }
+        const episode = {
+          id:season.id + "-E" + String(number).padStart(3,"0"),
+          number,
+          title:title || ("Episódio " + String(number).padStart(3,"0")),
+          url:makeEpisodeFantasyUrl(item,season,number,format),
+          format,
+          duration:""
+        };
+        seriesLinks[episode.url] = driveUrl;
+        existingDriveUrls.add(driveUrl);
+        season.episodes.push(episode);
+        number++;
+        added++;
+      }
+      if (!added) return setStatus("Nenhum episódio foi adicionado. Confira os links; use um endereço por linha.", true);
+      season.episodes.sort((a,b) => a.number - b.number);
+      saveDraft();
+      bulkForm.reset();
+      setStatus(added + " episódio(s) adicionado(s) ao rascunho." + (errors.length ? " Linhas ignoradas: " + errors.join(", ") + "." : ""));
+      return;
+    }
     const form = event.target.closest("[data-add-episode]");
     if (!form) return;
     event.preventDefault();
@@ -404,10 +464,6 @@
       setPublishStatus("Lendo o catálogo de séries e os mapas independentes...");
       const currentFile = await readRepoFile(CATALOG_PATH);
       if(!currentFile)throw new Error(CATALOG_PATH+" não encontrado no GitHub.");
-      if (!currentResponse.ok) {
-        const detail = await currentResponse.json().catch(() => ({}));
-        throw new Error("Leitura do catálogo recusada (" + currentResponse.status + "): " + (detail.message || currentResponse.statusText));
-      }
       const currentData = JSON.parse(decodeRepoFile(currentFile));
       const payload = {
         ...currentData,
