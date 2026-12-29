@@ -234,7 +234,8 @@
       const poster=v.poster
         ? '<img src="'+escapeHtml(v.poster)+'" alt="'+escapeHtml(v.title)+'" loading="lazy" onerror="this.remove()">'
         : '<div class="featured-poster-placeholder"><span>▶</span><strong>'+escapeHtml(displayVideoTitle(v))+'</strong></div>';
-      return '<article class="featured-card" data-play="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3></div></article>';
+      const action=v.type==="FILMES"?'data-play':'data-open-series';
+      return '<article class="featured-card" '+action+'="'+escapeHtml(v.id)+'"><div class="poster">'+poster+'</div><div class="video-meta"><h3>'+escapeHtml(displayVideoTitle(v))+'</h3></div></article>';
     };
     $("featuredMovies").innerHTML=movies.map(card).join("");
     $("featuredSeries").innerHTML=series.map(card).join("");
