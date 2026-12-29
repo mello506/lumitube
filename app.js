@@ -137,11 +137,11 @@
   }
 
   function episodeThumbnailUrl(series, episode) {
-    const category = ({ SERIES:"SRS", DESENHOS:"DSH", ANIMES:"ANM", NOVELAS:"NVL" }[series.type || activeSeriesType] || "SRS");
+    const category = series.type || activeSeriesType;
     const number = Number(episode.thumbnail);
     if (!Number.isInteger(number) || number < 1) return "";
-    const digits = category === "NVL" ? 3 : 2;
-    return "https://luminart.online/Add-on-v19/3-SRS-ICON/" + category + "/" + String(number).padStart(digits, "0") + "-thumb.png";
+    const digits = category === "NOVELAS" ? 3 : 2;
+    return "https://luminart.online/Add-on-v19/3-SRS-ICON/SRS-TUBE/" + String(number).padStart(digits, "0") + "-thumb.png";
   }
 
   function renderSeriesDetail(series) {
