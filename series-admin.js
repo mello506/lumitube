@@ -35,7 +35,7 @@
   }
   function validMarker(marker,category) {
     const pattern = category.code==="DSH" ? /^DSH-\d{8}$/ :
-      category.code==="SRS" ? /^SRS-\d{9}$/ :
+      category.code==="SRS" ? /^SRS-[A-Z0-9][A-Z0-9-]{0,23}$/ :
       category.code==="ANM" ? /^ANM-.{1,24}$/ : /^NVL-.{1,24}$/;
     return pattern.test(marker);
   }
