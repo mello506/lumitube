@@ -1205,9 +1205,18 @@
         } else collectionMetadata=remote;
       })
       .catch(e=>{collectionMetadata={};console.warn("LUMITUBE: falha ao carregar metadados das coleções.",e);});
-    const mapTask=fetch("./mapa_links.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("mapa_links.json não encontrado");return r.json();})
-      .then(data=>{if(!data||Array.isArray(data)||typeof data!=="object")throw Error("Formato inválido do mapa");fantasyLinks=new Map();Object.entries(data).forEach(([k,v])=>{if(typeof v==="string"&&v.trim())fantasyLinks.set(normalizeFantasyKey(k),v.trim());});})
-      .catch(e=>{fantasyLinks=new Map();console.warn("LUMITUBE: falha ao carregar mapa_links.json.",e);});
+    const mapTask=Promise.allSettled([
+      fetch("./mapa_links.json?v="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("mapa_links.json não encontrado");return r.json();}),
+      fetch("./mapa_links_series.json?v="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("mapa_links_series.json não encontrado");return r.json();})
+    ]).then(results=>{
+      fantasyLinks=new Map();
+      results.forEach((result,index)=>{
+        if(result.status!=="fulfilled"){console.warn("LUMITUBE: mapa "+(index===0?"de filmes":"de séries")+" indisponível.",result.reason);return;}
+        const data=result.value;
+        if(!data||Array.isArray(data)||typeof data!=="object")return;
+        Object.entries(data).forEach(([k,v])=>{if(typeof v==="string"&&v.trim())fantasyLinks.set(normalizeFantasyKey(k),v.trim());});
+      });
+    });
     const results=await Promise.allSettled(tasks),loaded=results.filter(r=>r.status==="fulfilled").flatMap(r=>r.value);
     published.splice(0,published.length,...loaded);
     if(IS_ADMIN){
