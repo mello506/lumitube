@@ -55,3 +55,14 @@ body.series-admin-page{background:#10131b;color:var(--text,#f2f4f8)}
 .series-bulk-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
 .series-bulk-actions select{min-width:150px;padding:9px;border:1px solid var(--line);border-radius:6px;background:#0b1018;color:var(--text)}
 @media(max-width:600px){.series-bulk-actions{align-items:stretch;flex-direction:column}.series-bulk-actions select,.series-bulk-actions button{width:100%}}
+
+.series-bulk-import-panel{border:2px solid #527eb8;background:linear-gradient(145deg,#1b2a3d,#151d29)}
+.series-bulk-import-panel>.series-panel-heading h2{font-size:21px}
+.series-bulk-import-form{display:grid;gap:13px}
+.series-bulk-import-form label{display:grid;gap:7px;color:#e5ebf5;font-size:12px;font-weight:700}
+.series-bulk-selects{display:grid;grid-template-columns:2fr 1fr 1fr;gap:11px}
+.series-bulk-import-form select,.series-bulk-import-form input[type=file],.series-bulk-import-form textarea{width:100%;min-width:0;padding:11px;border:1px solid #40516a;border-radius:8px;background:#0c1420;color:#f3f6fb;font:inherit}
+.series-bulk-import-form textarea{resize:vertical;font:12px/1.55 ui-monospace,Consolas,monospace}
+.series-bulk-import-form input[type=file]{background:#111b29}
+.series-bulk-import-form button{justify-self:start;padding:12px 20px}
+@media(max-width:650px){.series-bulk-selects{grid-template-columns:1fr}.series-bulk-import-form button{width:100%}}
