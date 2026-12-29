@@ -39,7 +39,7 @@
   }
 
   function makeEpisodeFantasyUrl(series, season, episodeNumber, format) {
-    const extension=String(format||"mkv").toLowerCase().replace(/^\\./,"") || "mkv";
+    const extension=String(format||"mkv").toLowerCase().replace(/^\./,"") || "mkv";
     return RESOLVER_BASE + "/SERIES/" + encodeURIComponent(series.id) +
       "/T" + String(season.number).padStart(2,"0") +
       "/E" + String(episodeNumber).padStart(3,"0") + "." + extension;
@@ -100,7 +100,7 @@
           number:Number(episode.number) || 1,
           title:String(episode.title || ""),
           url:String(episode.url || ""),
-          format:String(episode.format || (String(episode.url||"").match(/\\.([a-z0-9]+)(?:[?#]|$)/i)||[])[1] || "mkv").toLowerCase(),
+          format:String(episode.format || (String(episode.url||"").match(/\.([a-z0-9]+)(?:[?#]|$)/i)||[])[1] || "mkv").toLowerCase(),
           duration:String(episode.duration || "")
         })) : []
       })).sort((a,b) => a.number - b.number) : []
