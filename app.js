@@ -136,6 +136,14 @@
     return back+'<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">COLEÇÃO</span><h2>'+escapeHtml(name)+'</h2>'+description+'<span class="collection-film-count">'+count+'</span></div></section><section class="collection-posters-section" aria-label="Conteúdos da coleção"><div class="collection-posters-heading"><h2>Conteúdos da coleção</h2></div><div class="collection-movie-grid">'+cards+'</div></section>';
   }
 
+  function episodeThumbnailUrl(series, episode) {
+    const category = ({ SERIES:"SRS", DESENHOS:"DSH", ANIMES:"ANM", NOVELAS:"NVL" }[series.type || activeSeriesType] || "SRS");
+    const number = Number(episode.thumbnail);
+    if (!Number.isInteger(number) || number < 1) return "";
+    const digits = category === "NVL" ? 3 : 2;
+    return "https://luminart.online/Add-on-v19/3-SRS-ICON/" + category + "/" + String(number).padStart(digits, "0") + "-thumb.png";
+  }
+
   function renderSeriesDetail(series) {
     const seasons=Array.isArray(series.seasons)?series.seasons:[];
     if(!seasons.some(season=>Number(season.number)===activeSeasonNumber)) activeSeasonNumber=seasons.length?Number(seasons[0].number):1;
@@ -148,7 +156,13 @@
     const episodeCount=seasons.reduce((n,item)=>n+(item.episodes||[]).length,0);
     const seasonOptions=seasons.map(item=>'<option value="'+Number(item.number)+'" '+(Number(item.number)===Number(season?.number)?'selected':'')+'>Temporada T'+String(item.number).padStart(2,"0")+'</option>').join("");
     const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
-    const cards=episodes.map(episode=>'<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><span class="series-episode-number">E'+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?'–'+String(episode.number_end).padStart(3,"0"):'')+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>').join("");
+    const cards=episodes.map(episode=>{
+      const thumb=episodeThumbnailUrl(series,episode);
+      const image=thumb
+        ? '<img class="series-episode-thumb" src="'+escapeHtml(thumb)+'" alt="" loading="lazy" onerror="this.parentElement.classList.add(\'no-episode-thumb\');this.remove()">'
+        : '<span class="series-episode-thumb-placeholder">▶</span>';
+      return '<button class="series-episode-public" type="button" data-series-episode="'+escapeHtml(episode.id)+'">'+image+'<span class="series-episode-number">E'+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?'–'+String(episode.number_end).padStart(3,"0"):'')+'</span><span class="series-episode-copy"><strong>'+escapeHtml(episode.title||("Episódio "+episode.number))+'</strong><small>'+escapeHtml(episode.duration||"")+'</small></span><span class="series-episode-play">▶</span></button>';
+    }).join("");
     const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar ao catálogo</button>';
     return '<div class="collection-page-toolbar">'+back+'</div>'+
       '<section class="collection-hero">'+art+'<div class="collection-hero-shade"></div><div class="collection-hero-copy"><span class="eyebrow">'+categoryLabel+'</span><h2>'+escapeHtml(series.title)+'</h2>'+description+'<span class="collection-film-count">'+episodeCount+(episodeCount===1?' arquivo':' arquivos')+'</span></div></section>'+
