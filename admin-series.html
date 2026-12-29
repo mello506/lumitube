@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10131b">
   <title>LUMITUBE · Administração de séries</title>
   <link rel="stylesheet" href="./styles.css?v=20261228v8">
-  <link rel="stylesheet" href="./series-admin.css?v=20261229b2">
+  <link rel="stylesheet" href="./series-admin.css?v=20261229b3">
 </head>
 <body class="series-admin-page">
   <main class="series-admin-shell">
@@ -14,7 +14,7 @@
       <div>
         <p class="eyebrow">LUMITUBE · CONTROLE SEPARADO</p>
         <h1>Administração de séries</h1>
-        <p>Cadastro manual de séries, temporadas e episódios.</p>
+        <p>Cadastro de séries, temporadas e episódios, com inclusão de episódios em lote.</p>
       </div>
       <a class="button button-outline" href="./?modo=admin">← Central de administração</a>
     </header>
@@ -65,10 +65,10 @@
       <label>Token GitHub do administrador<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
       <button class="button button-primary" id="publishSeries" type="button">Publicar séries no GitHub</button>
       <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando publicação manual.</p>
-      <p class="small-note">A publicação manual atualiza somente os arquivos próprios das séries: catálogo, mapa, lista fantasia e redirects_series.txt. O _redirects ativo dos filmes não é alterado. Para ativar os novos endereços no Netlify, as regras de redirects_series.txt deverão ser incorporadas ao _redirects principal em uma publicação controlada. A adição em lote não faz parte desta versão.</p>
+      <p class="small-note">A publicação manual atualiza somente os arquivos próprios das séries: catálogo, mapa, lista fantasia e redirects_series.txt. O _redirects ativo dos filmes não é alterado. Para ativar os novos endereços no Netlify, as regras de redirects_series.txt deverão ser incorporadas ao _redirects principal em uma publicação controlada. Para adicionar uma temporada inteira, cole todos os links do Drive no campo de inclusão em lote, um endereço por linha.</p>
     </section>
     <p id="seriesAdminStatus" class="series-admin-status" role="status" aria-live="polite"></p>
   </main>
-  <script src="./series-admin.js?v=20261229b4" defer></script>
+  <script src="./series-admin.js?v=20261229b5" defer></script>
 </body>
 </html>
