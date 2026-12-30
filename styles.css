@@ -590,3 +590,40 @@ body.collection-standalone .series-episode-posters .series-episode-poster .poste
   text-align:left!important;
   vertical-align:top!important;
 }
+
+/* Detalhe de séries, desenhos e animes com a mesma apresentação cinematográfica das coleções */
+body.series-standalone{overflow-x:hidden;background:#080b12}
+body.series-standalone .topbar,
+body.series-standalone .hero,
+body.series-standalone .section-heading,
+body.series-standalone #mainNav,
+body.series-standalone #subNav,
+body.series-standalone #detailNav,
+body.series-standalone #featuredHome,
+body.series-standalone #selectionView,
+body.series-standalone #resultsToolbar,
+body.series-standalone #videoGrid,
+body.series-standalone #emptyState,
+body.series-standalone .footer{display:none!important}
+body.series-standalone .page,
+body.series-standalone .library-section{display:block;width:100vw!important;max-width:none!important;margin:0!important;padding:0!important}
+body.series-standalone #collectionDetail{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body.series-standalone .collection-page-toolbar{position:absolute;z-index:20;top:18px;left:clamp(16px,3vw,48px);margin:0}
+body.series-standalone .collection-page-toolbar .button{background:#080b12a8;border-color:#ffffff55;backdrop-filter:blur(8px)}
+body.series-standalone .collection-hero{position:relative;width:100vw!important;height:100vh!important;min-height:680px!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;aspect-ratio:auto!important;overflow:hidden;background:#080b12}
+body.series-standalone .collection-hero-art,
+body.series-standalone .collection-hero-placeholder{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center center!important}
+body.series-standalone .collection-hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,#05070df0 0%,#05070d99 38%,#05070d08 85%),linear-gradient(0deg,#080b12 0%,#080b1270 25%,transparent 68%)}
+body.series-standalone .collection-hero-copy{position:absolute;left:0;bottom:clamp(115px,17vh,190px);max-width:900px;padding:clamp(24px,5vw,80px);z-index:2}
+body.series-standalone .collection-hero-copy h2{font-size:clamp(38px,6vw,76px)}
+body.series-standalone .series-episodes-section{position:relative;z-index:4;width:100%;margin:-170px 0 0!important;padding:0 clamp(18px,4vw,64px) 42px!important;background:linear-gradient(0deg,#10131b 0%,#10131bf5 72%,#10131b00 100%)}
+body.series-standalone .series-season-picker{max-width:1600px;margin:0 auto 14px}
+body.series-standalone .collection-movie-grid.series-episode-posters{max-width:1600px;margin:0 auto;overflow-x:auto;overflow-y:hidden;padding:0 0 18px}
+@media(max-width:650px){
+  body.series-standalone .collection-page-toolbar{top:12px;left:12px}
+  body.series-standalone .collection-hero{height:100svh!important;min-height:620px!important}
+  body.series-standalone .collection-hero-copy{bottom:125px;padding:22px}
+  body.series-standalone .collection-hero-copy h2{font-size:36px}
+  body.series-standalone .series-episodes-section{margin-top:-115px!important;padding:0 13px 28px!important}
+  body.series-standalone .series-season-picker{gap:10px}
+}
