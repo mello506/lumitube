@@ -206,6 +206,7 @@
     const showResults=searching || (activeView==="results" && !selectedSeries);
     const showCollectionDetail=!searching&&activeMode==="collection"&&activeView==="results"&&!activeCollectionSeriesId;
     const showSeriesDetail=Boolean(selectedSeries)&&!searching;
+    document.body.classList.toggle("series-standalone",showSeriesDetail&&!IS_COLLECTION_TAB);
     renderFeaturedHome(!searching && activeView==="home");
     $("videoGrid").innerHTML=seriesMode
       ? videos.map(v=>{
