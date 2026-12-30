@@ -530,3 +530,43 @@ body.collection-standalone .series-episode-posters .series-episode-poster .poste
     gap:8px!important;
   }
 }
+
+/* Correção: reduzir capas de episódios em qualquer tela do catálogo */
+.collection-movie-grid.series-episode-posters{
+  display:grid!important;
+  grid-auto-flow:column!important;
+  grid-template-columns:none!important;
+  grid-auto-columns:104px!important;
+  gap:12px!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+}
+.series-episode-posters .series-episode-poster{
+  width:104px!important;
+  min-width:104px!important;
+}
+.series-episode-posters .series-episode-poster .poster{
+  width:104px!important;
+  height:104px!important;
+  aspect-ratio:1/1!important;
+}
+.series-episode-posters .series-episode-poster .poster img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+@media(max-width:650px){
+  .collection-movie-grid.series-episode-posters{
+    grid-auto-columns:88px!important;
+    gap:9px!important;
+  }
+  .series-episode-posters .series-episode-poster{
+    width:88px!important;
+    min-width:88px!important;
+  }
+  .series-episode-posters .series-episode-poster .poster{
+    width:88px!important;
+    height:88px!important;
+  }
+}
