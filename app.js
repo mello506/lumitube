@@ -163,7 +163,7 @@
       const poster=thumb
         ? '<img src="'+escapeHtml(thumb)+'" alt="'+escapeHtml(episode.title||episodeNumber)+'" loading="lazy" onerror="this.parentElement.innerHTML=\'<span class="poster-fallback">▶</span>\'">'
         : '<span class="poster-fallback">▶</span>';
-      return '<button class="video-card series-episode-poster" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(episodeNumber+" · "+(episode.title||"Episódio "+episode.number))+'</h3></div></button>';
+      return '<button class="video-card series-episode-poster" type="button" data-series-episode="'+escapeHtml(episode.id)+'"><div class="poster">'+poster+'<div class="play-overlay"><span>▶</span></div></div><div class="video-meta"><h3>'+escapeHtml(episode.title||"Episódio")+'</h3></div></button>';
     }).join("");
     const back=activeCollectionSeriesId?'<button class="button button-outline" type="button" data-back-collection-series>← Voltar à coleção</button>':'<button class="button button-outline" type="button" data-back-series>← Voltar ao catálogo</button>';
     return '<div class="collection-page-toolbar">'+back+'</div>'+
