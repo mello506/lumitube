@@ -158,7 +158,8 @@
     const episodes=season?(season.episodes||[]).slice().sort((a,b)=>Number(a.number)-Number(b.number)):[];
     const cards=episodes.map(episode=>{
       const thumb=episodeThumbnailUrl(series,episode);
-      const episodeNumber="EP "+String(episode.number).padStart(3,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?"–"+String(episode.number_end).padStart(3,"0"):"");
+      const episodeDigits=(series.type||activeSeriesType)==="NOVELAS"?3:2;
+      const episodeNumber="EP "+String(episode.number).padStart(episodeDigits,"0")+(episode.number_end&&Number(episode.number_end)!==Number(episode.number)?"–"+String(episode.number_end).padStart(episodeDigits,"0"):"");
       const poster=thumb
         ? '<img src="'+escapeHtml(thumb)+'" alt="'+escapeHtml(episode.title||episodeNumber)+'" loading="lazy" onerror="this.parentElement.innerHTML=\'<span class="poster-fallback">▶</span>\'">'
         : '<span class="poster-fallback">▶</span>';
