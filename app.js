@@ -1154,7 +1154,9 @@
         const current=await fetch(url,{headers,cache:"no-store"});
         if(!current.ok){const d=await current.json().catch(()=>({}));throw Error("Leitura de "+path+" ("+current.status+"): "+(d.message||current.statusText));}
         const file=await current.json(), videos=localVideos.map(normalizeVideo).filter(v=>v.type===type);
-        const body={message:"Atualiza catálogo "+type+" do LUMITUBE",content:encodeBase64Utf8(JSON.stringify({version:2,category:type,updated_at:new Date().toISOString(),videos},null,2)),sha:file.sha};
+        const previous=JSON.parse(decodeBase64Utf8(file.content||""));
+        const series=Array.isArray(previous.series)?previous.series:[];
+        const body={message:"Atualiza catálogo "+type+" do LUMITUBE",content:encodeBase64Utf8(JSON.stringify({version:2,category:type,updated_at:new Date().toISOString(),videos,series},null,2)),sha:file.sha};
         const saved=await fetch(url,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
         const sd=await saved.json().catch(()=>({}));
         if(!saved.ok)throw Error("Gravação de "+path+" recusada ("+saved.status+"): "+(sd.message||saved.statusText));
@@ -1162,7 +1164,8 @@
         if(!verify.ok)throw Error("Não foi possível confirmar "+path+" ("+verify.status+").");
         const vf=await verify.json();if(!vf.content)throw Error("GitHub não retornou "+path+" para conferência.");
         const checked=JSON.parse(decodeBase64Utf8(vf.content)), ids=(checked.videos||[]).map(v=>String(v.id)).sort(), expected=videos.map(v=>String(v.id)).sort();
-        if(JSON.stringify(ids)!==JSON.stringify(expected))throw Error("A conferência encontrou diferenças em "+path+".");
+        const seriesIds=(checked.series||[]).map(v=>String(v.id)).sort(), expectedSeriesIds=series.map(v=>String(v.id)).sort();
+        if(JSON.stringify(ids)!==JSON.stringify(expected)||JSON.stringify(seriesIds)!==JSON.stringify(expectedSeriesIds))throw Error("A conferência encontrou diferenças nos vídeos ou nas obras seriadas de "+path+".");
         confirmed.push(...checked.videos.map(normalizeVideo));total+=checked.videos.length;
       }
       const collectionRecords = Object.entries(collectionMetadata).map(([name,meta]) => ({
