@@ -1,7 +1,7 @@
 {
   "version": 2,
   "category": "FILMES",
-  "updated_at": "2026-12-30T20:34:07.526Z",
+  "updated_at": "2026-12-30T20:38:22.564Z",
   "videos": [
     {
       "id": "FLM-000000001",
@@ -29,7 +29,7 @@
       "url": "https://lumitube-resolver.netlify.app/0:/10.000%20A.C..2008.FHD.DUAL.LEG.mkv",
       "poster": "https://image.tmdb.org/t/p/original/5U2mRLyzlWnYYh6grBTSocWPTeu.jpg",
       "description": "",
-      "featured": true
+      "featured": false
     },
     {
       "id": "FLM-000000003",
@@ -148,14 +148,14 @@
       "title": "teste worker",
       "type": "FILMES",
       "collection": "",
-      "genre": "",
-      "category": "",
+      "genre": "Epicos",
+      "category": "Epicos",
       "letter": "T",
       "duration": "",
       "url": "https://kodi-drive-teste.melloantoniocarlos506.workers.dev/Desenhos/Teste.mkv",
       "poster": "https://image.tmdb.org/t/p/original/9foaLhoNwAU0H3Vlw8hASZDCQtE.jpg",
       "description": "",
-      "featured": false
+      "featured": true
     }
   ]
 }
