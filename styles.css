@@ -510,3 +510,23 @@ body.collection-standalone .collection-film-count{
 .series-episode-poster .video-meta{padding:8px 2px}
 .series-episode-poster .video-meta h3{font-size:12px;line-height:1.4}
 @media(max-width:650px){.series-season-picker{align-items:flex-start;flex-direction:column}.series-season-picker select{width:100%}}
+
+/* Capas de episódios: miniaturas compactas, preservando o formato quadrado 600x600 */
+body.collection-standalone .collection-movie-grid.series-episode-posters{
+  grid-auto-columns:clamp(92px,8vw,112px)!important;
+  gap:clamp(9px,1vw,13px)!important;
+}
+body.collection-standalone .series-episode-posters .series-episode-poster .poster{
+  aspect-ratio:1/1!important;
+}
+body.collection-standalone .series-episode-posters .series-episode-poster .poster img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:cover!important;
+}
+@media(max-width:650px){
+  body.collection-standalone .collection-movie-grid.series-episode-posters{
+    grid-auto-columns:clamp(78px,24vw,96px)!important;
+    gap:8px!important;
+  }
+}
