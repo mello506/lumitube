@@ -1,7 +1,7 @@
 {
   "version": 2,
   "category": "FILMES",
-  "updated_at": "2026-12-29T00:31:49.207Z",
+  "updated_at": "2026-12-30T20:34:07.526Z",
   "videos": [
     {
       "id": "FLM-000000001",
@@ -142,6 +142,20 @@
       "poster": "https://image.tmdb.org/t/p/original/6ZwQWTKeLfmGyaCxKWEqEM7Ewtq.jpg",
       "description": "",
       "featured": true
+    },
+    {
+      "id": "1116ca39-5884-41dc-9145-79af93976883",
+      "title": "teste worker",
+      "type": "FILMES",
+      "collection": "",
+      "genre": "",
+      "category": "",
+      "letter": "T",
+      "duration": "",
+      "url": "https://kodi-drive-teste.melloantoniocarlos506.workers.dev/Desenhos/Teste.mkv",
+      "poster": "https://image.tmdb.org/t/p/original/9foaLhoNwAU0H3Vlw8hASZDCQtE.jpg",
+      "description": "",
+      "featured": false
     }
   ]
 }
