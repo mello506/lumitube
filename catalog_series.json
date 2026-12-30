@@ -1,6 +1,76 @@
 {
   "version": 2,
   "category": "SERIES",
-  "updated_at": "2026-12-29T00:31:51.348Z",
-  "videos": []
+  "updated_at": "2026-12-30T10:15:39.113Z",
+  "videos": [
+    {
+      "id": "SRS-00000001",
+      "title": "O Continental: Do Mundo de John Wick",
+      "type": "SERIES",
+      "year": "2023",
+      "poster": "https://image.tmdb.org/t/p/original/qNsHjhHKsslok9d3eu2aBChzWya.jpg",
+      "fanart": "https://image.tmdb.org/t/p/original/xeQ3F5dS54bCzCCTycCvGdR74Aa.jpg",
+      "genre": "Crime, Drama, Ação, Aventura",
+      "category": "Crime, Drama, Ação, Aventura",
+      "description": "O inicio de tudo.",
+      "collection": "",
+      "featured": true,
+      "letter": "O",
+      "is_series": true
+    }
+  ],
+  "series": [
+    {
+      "id": "SRS-00000001",
+      "title": "O Continental: Do Mundo de John Wick",
+      "year": "2023",
+      "poster": "https://image.tmdb.org/t/p/original/qNsHjhHKsslok9d3eu2aBChzWya.jpg",
+      "fanart": "https://image.tmdb.org/t/p/original/xeQ3F5dS54bCzCCTycCvGdR74Aa.jpg",
+      "genres": "Crime, Drama, Ação, Aventura",
+      "description": "O inicio de tudo.",
+      "collection": "",
+      "featured": true,
+      "seasons": [
+        {
+          "id": "SRS-00000001-S01",
+          "number": 1,
+          "episodes": [
+            {
+              "id": "SRS-00000001-S01-EP-001",
+              "number": 1,
+              "number_end": 1,
+              "title": "Irmãos de Armas",
+              "url": "https://lumitube-resolver.netlify.app/0:/S01/S01E01%20-%20Irm%C3%A3os%20de%20Armas.mkv",
+              "format": "mkv",
+              "duration": "",
+              "thumbnail": 1,
+              "source_file": "S01E01 - Irmãos de Armas.mkv"
+            },
+            {
+              "id": "SRS-00000001-S01-EP-002",
+              "number": 2,
+              "number_end": 2,
+              "title": "Lealdade ao Mestre",
+              "url": "https://lumitube-resolver.netlify.app/0:/S01/S01E02%20-%20Lealdade%20ao%20Mestre.mkv",
+              "format": "mkv",
+              "duration": "",
+              "thumbnail": 2,
+              "source_file": "S01E02 - Lealdade ao Mestre.mkv"
+            },
+            {
+              "id": "SRS-00000001-S01-EP-003",
+              "number": 3,
+              "number_end": 3,
+              "title": "Teatro da Dor",
+              "url": "https://lumitube-resolver.netlify.app/0:/S01/S01E03%20-%20Teatro%20da%20Dor.mkv",
+              "format": "mkv",
+              "duration": "",
+              "thumbnail": 3,
+              "source_file": "S01E03 - Teatro da Dor.mkv"
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
