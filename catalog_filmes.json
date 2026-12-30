@@ -1,7 +1,7 @@
 {
   "version": 2,
   "category": "FILMES",
-  "updated_at": "2026-12-30T20:38:22.564Z",
+  "updated_at": "2026-12-30T21:28:52.329Z",
   "videos": [
     {
       "id": "FLM-000000001",
@@ -145,14 +145,14 @@
     },
     {
       "id": "1116ca39-5884-41dc-9145-79af93976883",
-      "title": "teste worker",
+      "title": "tube worker",
       "type": "FILMES",
       "collection": "",
       "genre": "Epicos",
       "category": "Epicos",
       "letter": "T",
       "duration": "",
-      "url": "https://kodi-drive-teste.melloantoniocarlos506.workers.dev/Desenhos/Teste.mkv",
+      "url": "https://tube.melloantoniocarlos506.workers.dev/Desenhos/Teste.mkv",
       "poster": "https://image.tmdb.org/t/p/original/9foaLhoNwAU0H3Vlw8hASZDCQtE.jpg",
       "description": "",
       "featured": true
