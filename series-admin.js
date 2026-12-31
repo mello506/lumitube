@@ -3,7 +3,6 @@
 
   const REPO = "mello506/lumitube";
   const RAW_BASE = "https://raw.githubusercontent.com/" + REPO + "/main/";
-  const CPANEL_UPLOAD_URL = "https://luminart.online/Add-on-v19/01-LUMITUBE/upload_lumitube.php";
   const RESOLVER_BASE = "https://lumitube-resolver.netlify.app";
   const DRAFT_KEY = "lumitube_unified_series_admin_draft_v2";
   const CATEGORY = {
@@ -291,24 +290,11 @@
     }
     return {...remoteCatalog,version:2,category:activeCategory.type,updated_at:new Date().toISOString(),videos,series:works};
   }
-  async function uploadCategoryMapToCpanel(token, mapName, mapText) {
-    const form = new FormData();
-    form.append("token", token);
-    form.append("nome", mapName);
-    form.append("arquivo", new Blob([mapText], {type:"application/json"}), mapName);
-    const response = await fetch(CPANEL_UPLOAD_URL, {method:"POST", body:form});
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || result.sucesso !== true) {
-      throw Error("Falha no cPanel ao atualizar " + mapName + " (" + response.status + "): " + (result.mensagem || response.statusText));
-    }
-  }
-
   async function publish() {
     const token=$("seriesGithubToken").value.trim();
     if(!token)return publishStatus("ERRO: informe o token do GitHub.");
     if(!activeCategory||!catalogReady||!imported||!importedRecords.length)return publishStatus("ERRO: identifique a categoria e importe os quatro arquivos do UP.");
     const button=$("publishSeries");button.disabled=true;button.textContent="Publicando...";
-    let githubConfirmed=false;
     try {
       const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
       const api="https://api.github.com/repos/"+REPO+"/contents/";
@@ -357,20 +343,16 @@
       const ids=(verifiedCatalog.series||[]).map(item=>String(item.id)).sort();
       const expected=works.map(item=>String(item.id)).sort();
       if(JSON.stringify(ids)!==JSON.stringify(expected))throw Error("A conferência do catálogo encontrou diferenças nos marcadores das obras.");
-      githubConfirmed=true;
-      publishStatus("GitHub confirmado. Enviando mapa ao cPanel...");
-      await uploadCategoryMapToCpanel(token, activeCategory.map, JSON.stringify(JSON.parse(checks[1].text), null, 2) + "\n");
       $("seriesGithubToken").value="";
       localStorage.removeItem(DRAFT_KEY);
       remoteCatalog=verifiedCatalog;remoteMap=JSON.parse(checks[1].text);
-      publishStatus("SUCESSO: "+works.length+" obra(s), "+Object.keys(remoteMap).length+" link(s) no GitHub e mapa atualizado no cPanel.");
-      status("Publicação concluída no GitHub e cPanel. Os quatro arquivos independentes da categoria "+activeCategory.label+" foram atualizados. O _redirects ativo do Netlify não foi alterado.");
+      publishStatus("SUCESSO: "+works.length+" obra(s) e "+Object.keys(remoteMap).length+" link(s) publicados e conferidos em "+activeCategory.code+".");
+      status("Publicação concluída. Os quatro arquivos independentes da categoria "+activeCategory.label+" foram atualizados. O _redirects ativo do Netlify não foi alterado.");
     } catch(error) {
-      const message=(error.message||String(error));
-      publishStatus((githubConfirmed?"GITHUB CONFIRMADO; FALHA NO CPANEL: ":"FALHA NA PUBLICAÇÃO: ")+message);
-      status((githubConfirmed?"O GitHub foi publicado, mas o cPanel não confirmou o mapa. ":"")+message,true);
+      publishStatus("FALHA NA PUBLICAÇÃO: "+(error.message||String(error)));
+      status(error.message||String(error),true);
     } finally {
-      button.disabled=false;button.textContent="Publicar categoria no GitHub + cPanel";
+      button.disabled=false;button.textContent="Publicar categoria no GitHub";
       render();
     }
   }
