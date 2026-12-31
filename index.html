@@ -176,8 +176,8 @@
       </form>
     </details>
     <details class="admin-section admin-collapsible">
-      <summary><span><b>Publicar biblioteca</b><small>Enviar os cinco catálogos ao GitHub e os cinco mapas ao cPanel</small></span><span class="admin-summary-plus">＋</span></summary>
-      <div class="admin-publish-panel"><label>Token do administrador (GitHub + cPanel)<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token de acesso"></label><button class="button button-primary" id="publishCatalog" type="button">Publicar GitHub + cPanel</button><p id="publishStatus" class="publish-status" role="status" aria-live="assertive">Aguardando publicação.</p><p class="small-note">O mesmo token é validado separadamente pelo GitHub e pelo servidor cPanel. Ele é usado somente durante a publicação e não é gravado nos catálogos.</p></div>
+      <summary><span><b>Publicar biblioteca</b><small>Enviar os cinco catálogos para o GitHub</small></span><span class="admin-summary-plus">＋</span></summary>
+      <div class="admin-publish-panel"><label>Token GitHub do administrador<input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label><button class="button button-primary" id="publishCatalog" type="button">Publicar catálogos compartilhados</button><p id="publishStatus" class="publish-status" role="status" aria-live="assertive">Aguardando publicação.</p><p class="small-note">O token é usado somente durante a publicação e não é gravado nos catálogos. Não compartilhe esse token.</p></div>
     </details>
     <details class="admin-section admin-collapsible">
       <summary><span><b>Importar ou exportar</b><small>Operações com arquivos JSON</small></span><span class="admin-summary-plus">＋</span></summary>
@@ -192,6 +192,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="./app.js?v=20261231-cpanel1" defer></script>
+  <script src="./app.js?v=20261229e4" defer></script>
 </body>
 </html>
