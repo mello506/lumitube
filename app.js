@@ -11,14 +11,6 @@
   const COLLECTION_TAB_TYPE = String(PAGE_PARAMS.get("tipo") || "FILMES").toUpperCase();
   const IS_COLLECTION_TAB = Boolean(COLLECTION_TAB_NAME);
   const GITHUB_REPO = "mello506/lumitube";
-  const CPANEL_UPLOAD_URL = "https://luminart.online/Add-on-v19/01-LUMITUBE/upload_lumitube.php";
-  const CPANEL_MAP_FILES = [
-    {type:"FILMES",source:"mapa_links.json",target:"mapa_links_filmes.json"},
-    {type:"SERIES",source:"mapa_links_series.json",target:"mapa_links_series.json"},
-    {type:"NOVELAS",source:"mapa_links_novelas.json",target:"mapa_links_novelas.json"},
-    {type:"DESENHOS",source:"mapa_links_desenhos.json",target:"mapa_links_desenhos.json"},
-    {type:"ANIMES",source:"mapa_links_animes.json",target:"mapa_links_animes.json"}
-  ];
   const CATALOG_FILES = { FILMES:"catalog_filmes.json", SERIES:"catalog_series.json", NOVELAS:"catalog_novelas.json", DESENHOS:"catalog_desenhos.json", ANIMES:"catalog_animes.json" };
   const CONTENT_TYPES = Object.keys(CATALOG_FILES);
   const $ = (id) => document.getElementById(id);
@@ -1147,40 +1139,6 @@
     return new TextDecoder().decode(bytes);
   }
 
-  async function publishMapsToCpanel(token, report, categoryData) {
-    for (const item of CPANEL_MAP_FILES) {
-      report("Preparando mapa " + item.target + " para o cPanel...");
-      const sourceUrl = "https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/" + item.source + "?v=" + Date.now();
-      const response = await fetch(sourceUrl, {cache:"no-store"});
-      let mapData;
-      if (response.ok) {
-        mapData = await response.json();
-      } else if (
-        response.status === 404 &&
-        categoryData[item.type] &&
-        categoryData[item.type].videos.length === 0 &&
-        categoryData[item.type].series.length === 0
-      ) {
-        mapData = {};
-      } else {
-        throw Error("Não foi possível obter " + item.source + " no GitHub (" + response.status + ").");
-      }
-      if (!mapData || Array.isArray(mapData) || typeof mapData !== "object") {
-        throw Error("O conteúdo de " + item.source + " não é um mapa JSON válido.");
-      }
-      const form = new FormData();
-      form.append("token", token);
-      form.append("nome", item.target);
-      form.append("arquivo", new Blob([JSON.stringify(mapData, null, 2) + "\n"], {type:"application/json"}), item.target);
-      const uploaded = await fetch(CPANEL_UPLOAD_URL, {method:"POST", body:form});
-      const result = await uploaded.json().catch(() => ({}));
-      if (!uploaded.ok || result.sucesso !== true) {
-        throw Error("Falha no cPanel ao atualizar " + item.target + " (" + uploaded.status + "): " + (result.mensagem || uploaded.statusText));
-      }
-      report("cPanel confirmado: " + item.target);
-    }
-  }
-
   async function publishCatalog() {
     const status=$("publishStatus"), report=m=>{if(status)status.textContent=m;console.info("LUMITUBE / publicação:",m);};
     if(!IS_ADMIN){report("Modo administrador não ativo.");return;}
@@ -1189,7 +1147,7 @@
     const button=$("publishCatalog");button.disabled=true;button.textContent="Publicando...";
     try{
       const headers={"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};
-      const confirmed=[];const categoryData={};let total=0;let githubConfirmed=false;
+      const confirmed=[];let total=0;
       for(const type of CONTENT_TYPES){
         const path=CATALOG_FILES[type],url="https://api.github.com/repos/"+GITHUB_REPO+"/contents/"+path;
         report("Publicando catálogo "+type+"...");
@@ -1198,7 +1156,6 @@
         const file=await current.json(), videos=localVideos.map(normalizeVideo).filter(v=>v.type===type);
         const previous=JSON.parse(decodeBase64Utf8(file.content||""));
         const series=Array.isArray(previous.series)?previous.series:[];
-        categoryData[type]={videos,series};
         const body={message:"Atualiza catálogo "+type+" do LUMITUBE",content:encodeBase64Utf8(JSON.stringify({version:2,category:type,updated_at:new Date().toISOString(),videos,series},null,2)),sha:file.sha};
         const saved=await fetch(url,{method:"PUT",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify(body)});
         const sd=await saved.json().catch(()=>({}));
@@ -1241,19 +1198,15 @@
       const checkedNames = (collectionChecked.collections || []).map(item=>String(item.name)).sort();
       const expectedNames = collectionRecords.map(item=>String(item.name)).sort();
       if (JSON.stringify(checkedNames)!==JSON.stringify(expectedNames)) throw Error("A conferência encontrou diferenças em " + collectionPath + ".");
-      githubConfirmed=true;
-      await publishMapsToCpanel(token, report, categoryData);
       published.splice(0,published.length,...confirmed);localVideos=[...confirmed];
       localStorage.setItem(COLLECTION_META_KEY, JSON.stringify(collectionMetadata));
       localStorage.setItem(DRAFT_STORAGE_KEY,JSON.stringify(localVideos));localStorage.setItem(DRAFT_SYNC_KEY,"1");tokenField.value="";
-      render();renderAdminList();report("SUCESSO: "+total+" conteúdo(s) confirmados no GitHub e os cinco mapas atualizados no cPanel.");
-      alert("Publicação concluída! "+total+" conteúdo(s) confirmados no GitHub e cinco mapas atualizados no cPanel.");
+      render();renderAdminList();report("SUCESSO: "+total+" conteúdo(s) publicados e confirmados nos cinco catálogos.");
+      alert("Biblioteca publicada e confirmada! "+total+" conteúdo(s) gravados nos cinco catálogos compartilhados.");
     }catch(error){
       const msg=String(error&&error.message?error.message:error);console.error("LUMITUBE / publicação:",error);
-      const prefix=githubConfirmed?"GITHUB CONFIRMADO; FALHA NO ENVIO AO CPANEL: ":"FALHA NA PUBLICAÇÃO: ";
-      report(prefix+msg);
-      alert(prefix+msg+(githubConfirmed?"\n\nO GitHub já foi publicado. O token foi mantido para repetir a sincronização.":"\n\nOs catálogos não foram todos confirmados."));
-    }finally{button.disabled=false;button.textContent="Publicar GitHub + cPanel";}
+      report("FALHA NA PUBLICAÇÃO: "+msg);alert("FALHA NA PUBLICAÇÃO:\n"+msg+"\n\nOs catálogos não foram todos confirmados.");
+    }finally{button.disabled=false;button.textContent="Publicar catálogos compartilhados";}
   }
   async function loadPublishedCatalog() {
     const tasks=CONTENT_TYPES.map(async type=>{
