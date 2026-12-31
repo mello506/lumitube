@@ -85,13 +85,13 @@
         <div><p class="eyebrow">4 · PUBLICAÇÃO MANUAL</p><h2>Enviar produtos ao GitHub</h2></div>
         <span class="series-manual-label">GITHUB</span>
       </div>
-      <label>Token do administrador (GitHub + cPanel)<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token de acesso"></label>
-      <button class="button button-primary" id="publishSeries" type="button" disabled>Publicar categoria no GitHub + cPanel</button>
+      <label>Token GitHub do administrador<input id="seriesGithubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..."></label>
+      <button class="button button-primary" id="publishSeries" type="button" disabled>Publicar categoria no GitHub</button>
       <p id="seriesPublishStatus" class="publish-status" role="status" aria-live="polite">Aguardando importação e cadastro.</p>
-      <p class="small-note">A publicação atualiza no GitHub os quatro arquivos próprios da categoria e envia o mapa JSON correspondente ao cPanel. O arquivo _redirects principal do Netlify permanece intacto. A publicação no Netlify não é automática. O mesmo token é validado separadamente pelo GitHub e pelo cPanel.</p>
+      <p class="small-note">A publicação atualiza somente os quatro arquivos próprios da categoria identificada: catálogo, mapa, lista fantasia e redirects_*.txt. O arquivo _redirects principal do Netlify permanece intacto. A publicação no Netlify não é automática.</p>
     </section>
     <p id="seriesAdminStatus" class="series-admin-status" role="status" aria-live="polite"></p>
   </main>
-  <script src="./series-admin.js?v=20261231-cpanel1" defer></script>
+  <script src="./series-admin.js?v=20261229c2" defer></script>
 </body>
 </html>
