@@ -476,20 +476,32 @@
     }
   }
 
-  function resolveFantasyUrl(url) {
-    const exact = fantasyLinks.get(normalizeFantasyKey(url));
-    if (exact) return exact;
+  function findFantasyEntry(url) {
+    const normalized = normalizeFantasyKey(url);
+    const exact = fantasyLinks.get(normalized);
+    if (exact) {
+      for (const [fantasyKey, realUrl] of fantasyLinks.entries()) {
+        if (normalizeFantasyKey(fantasyKey) === normalized) return { key: fantasyKey, realUrl };
+      }
+      return { key: url, realUrl: exact };
+    }
     try {
       const requested = new URL(url, window.location.href);
       const requestedPath = decodeURIComponent(requested.pathname).replace(/\/$/, "");
       for (const [fantasyKey, realUrl] of fantasyLinks.entries()) {
         const candidate = new URL(fantasyKey, window.location.href);
-        if (decodeURIComponent(candidate.pathname).replace(/\/$/, "") === requestedPath) return realUrl;
+        const candidatePath = decodeURIComponent(candidate.pathname).replace(/\/$/, "");
+        if (candidatePath === requestedPath) return { key: fantasyKey, realUrl };
       }
     } catch {
-      // Mantém o endereço original quando não for possível comparar as URLs.
+      // Mantém a busca exata como alternativa quando a URL não puder ser analisada.
     }
-    return url;
+    return null;
+  }
+
+  function resolveFantasyUrl(url) {
+    const entry = findFantasyEntry(url);
+    return entry ? entry.realUrl : url;
   }
 
   function isFantasyUrl(url) {
@@ -557,17 +569,23 @@
   function workerMediaUrl(fantasyUrl) {
     const fantasy = new URL(fantasyUrl, window.location.href);
     if (fantasy.hostname.toLowerCase() !== "lumitube-resolver.netlify.app") return null;
-    // O caminho /0:/... do link fantasia é o mesmo caminho aceito pelo Worker.
+    // Usa o caminho registrado no mapa, não um caminho reconstruído pelo catálogo.
     return WORKER_MEDIA_BASE + fantasy.pathname + fantasy.search;
   }
 
   function playerSource(url, video) {
-    // Links fantasia são convertidos diretamente para o Worker.
-    // Não dependem do mapa do Drive: o próprio caminho /0:/... identifica o arquivo.
+    // O mapa valida o link e fornece a chave fantasia publicada para o Worker.
     if (isFantasyUrl(url)) {
       try {
-        const workerSrc = workerMediaUrl(url);
-        if (workerSrc && isDirectMediaUrl(url, video)) {
+        const entry = findFantasyEntry(url);
+        if (!entry) {
+          return {
+            type: "error",
+            message: "Este vídeo não foi encontrado nos mapas de links publicados."
+          };
+        }
+        const workerSrc = workerMediaUrl(entry.key);
+        if (workerSrc && isDirectMediaUrl(entry.key, video)) {
           const workerPath = new URL(workerSrc).pathname;
           const extension = (workerPath.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || "mídia";
           return {
@@ -575,15 +593,16 @@
             src: workerSrc,
             format: extension.toUpperCase(),
             isDrive: false,
-            isWorker: true
+            isWorker: true,
+            mappedDriveUrl: entry.realUrl
           };
         }
       } catch (error) {
-        console.error("LUMITUBE: falha ao montar endereço do Worker.", error);
+        console.error("LUMITUBE: falha ao localizar o vídeo nos mapas ou montar o endereço do Worker.", error);
       }
       return {
         type: "error",
-        message: "Não foi possível montar o endereço do Worker para este arquivo."
+        message: "Não foi possível localizar um caminho de mídia válido nos mapas publicados."
       };
     }
 
