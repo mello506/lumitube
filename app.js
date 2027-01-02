@@ -552,6 +552,15 @@
     });
   }
 
+  const WORKER_MEDIA_BASE = "https://tube.melloantoniocarlos506.workers.dev";
+
+  function workerMediaUrl(fantasyUrl) {
+    const fantasy = new URL(fantasyUrl, window.location.href);
+    if (fantasy.hostname.toLowerCase() !== "lumitube-resolver.netlify.app") return null;
+    // O caminho /0:/... do link fantasia é o mesmo caminho aceito pelo Worker.
+    return WORKER_MEDIA_BASE + fantasy.pathname + fantasy.search;
+  }
+
   function playerSource(url, video) {
     const resolvedUrl = resolveFantasyUrl(url);
     if (isFantasyUrl(url) && resolvedUrl === url) {
@@ -562,12 +571,29 @@
     }
 
     try {
+      // TESTE DE TRANSMISSÃO PELO WORKER:
+      // Para links fantasia cadastrados nos mapas, mantém o caminho original /0:/...
+      // e troca somente o domínio do resolver pelo domínio do Worker.
+      // Assim o MOVI recebe o arquivo do Worker, sem OAuth e sem URL de mídia do Drive.
+      if (isFantasyUrl(url)) {
+        const workerSrc = workerMediaUrl(url);
+        if (workerSrc && isDirectMediaUrl(url, video)) {
+          const workerPath = new URL(workerSrc).pathname;
+          const extension = (workerPath.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || "mídia";
+          return {
+            type: "movi",
+            src: workerSrc,
+            format: extension.toUpperCase(),
+            isDrive: false,
+            isWorker: true
+          };
+        }
+      }
+
       const parsed = new URL(resolvedUrl);
       const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
 
       if (isMkvVideo(url, video)) {
-        // Links do Google Drive devem permanecer no fluxo /view -> /preview.
-        // O endpoint /uc?export=download não é usado como fonte do player.
         if (isDrive) {
           const pathParts = parsed.pathname.split("/").filter(Boolean);
           const fileMarkerIndex = pathParts.indexOf("d");
@@ -577,7 +603,6 @@
           if (driveId) return { type: "movi-drive", driveId };
           return { type: "iframe", src: normalizeDriveUrl(resolvedUrl) };
         }
-        // Para MKV hospedado fora do Drive, usa o endereço direto sem conversão.
         return { type: "shaka", src: resolvedUrl, format: "MKV", isDrive: false };
       }
 
