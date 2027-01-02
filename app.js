@@ -562,20 +562,10 @@
   }
 
   function playerSource(url, video) {
-    const resolvedUrl = resolveFantasyUrl(url);
-    if (isFantasyUrl(url) && resolvedUrl === url) {
-      return {
-        type: "error",
-        message: "Link fantasia não localizado. Verifique o mapa independente da categoria correspondente na raiz do LUMITUBE."
-      };
-    }
-
-    try {
-      // TESTE DE TRANSMISSÃO PELO WORKER:
-      // Para links fantasia cadastrados nos mapas, mantém o caminho original /0:/...
-      // e troca somente o domínio do resolver pelo domínio do Worker.
-      // Assim o MOVI recebe o arquivo do Worker, sem OAuth e sem URL de mídia do Drive.
-      if (isFantasyUrl(url)) {
+    // Links fantasia são convertidos diretamente para o Worker.
+    // Não dependem do mapa do Drive: o próprio caminho /0:/... identifica o arquivo.
+    if (isFantasyUrl(url)) {
+      try {
         const workerSrc = workerMediaUrl(url);
         if (workerSrc && isDirectMediaUrl(url, video)) {
           const workerPath = new URL(workerSrc).pathname;
@@ -588,8 +578,17 @@
             isWorker: true
           };
         }
+      } catch (error) {
+        console.error("LUMITUBE: falha ao montar endereço do Worker.", error);
       }
+      return {
+        type: "error",
+        message: "Não foi possível montar o endereço do Worker para este arquivo."
+      };
+    }
 
+    const resolvedUrl = resolveFantasyUrl(url);
+    try {
       const parsed = new URL(resolvedUrl);
       const isDrive = /(^|\.)drive\.google\.com$/i.test(parsed.hostname);
 
