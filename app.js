@@ -551,15 +551,15 @@
     }
   }
 
-  function isMp4Video(url, video) {
-    const candidates = [url, video && video.title];
+  function isMp4Video(url, video, realUrl) {
+    const candidates = [url, realUrl, video && video.title];
     return candidates.some((value) => {
       if (!value) return false;
       try {
         const parsed = new URL(value, window.location.href);
-        return /\\.(mp4|m4v)$/i.test(decodeURIComponent(parsed.pathname));
+        return /\.(mp4|m4v)$/i.test(decodeURIComponent(parsed.pathname));
       } catch {
-        return /\\.(mp4|m4v)(?:[?#]|$)/i.test(String(value));
+        return /\.(mp4|m4v)(?:[?#]|$)/i.test(String(value));
       }
     });
   }
@@ -599,7 +599,7 @@
         }
         // MP4 do Google Drive voltam ao player nativo do próprio Drive.
         // O login Gmail é feito pelo Google dentro do player /preview.
-        if (isMp4Video(entry.key, video)) {
+        if (isMp4Video(entry.key, video, entry.realUrl)) {
           const drivePreview = normalizeDriveUrl(entry.realUrl);
           if (drivePreview) return { type: "iframe", src: drivePreview };
         }
